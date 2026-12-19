@@ -133,6 +133,8 @@ export const StartPage: React.FC<StartPageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [homeTab, setHomeTab] = useState<'home' | 'boards' | 'templates' | 'shortcuts'>('home');
   const [boardFilter, setBoardFilter] = useState<string>('');
+  const [firmwareLang, setFirmwareLang] = useState<'ino' | 'py' | 'c'>('ino');
+  const [pcbPreset, setPcbPreset] = useState<'100x85' | '150x120' | '200x150'>('100x85');
 
   useEffect(() => {
     getDefaultProjectsDir().then(setBaseDir).catch(() => {});
@@ -152,6 +154,25 @@ export const StartPage: React.FC<StartPageProps> = ({
     }
     setError(null);
     const proj = createStarterForBoard(selectedBoard, trimmed);
+    const [wMm, hMm] = pcbPreset === '200x150' ? [200, 150] : pcbPreset === '150x120' ? [150, 120] : [100, 85];
+    proj.pcb.board = { widthMm: wMm, heightMm: hMm };
+    if (firmwareLang === 'py' && proj.firmwareFiles && proj.firmwareFiles.length > 0) {
+      proj.firmwareFiles = proj.firmwareFiles.map((f, i) =>
+        i === 0
+          ? {
+              ...f,
+              name: 'main.py',
+              language: 'python',
+              code:
+                'from machine import Pin\nimport time\n\nled = Pin(25, Pin.OUT)\nwhile True:\n    led.toggle()\n    time.sleep(0.5)\n',
+            }
+          : f
+      );
+    } else if (firmwareLang === 'c' && proj.firmwareFiles && proj.firmwareFiles.length > 0) {
+      proj.firmwareFiles = proj.firmwareFiles.map((f, i) =>
+        i === 0 ? { ...f, name: 'main.c', language: 'c' } : f
+      );
+    }
     const boardOpt = BOARD_OPTIONS.find((b) => b.key === selectedBoard)!;
     onOpenProject(proj, '', boardOpt.name);
   };
@@ -588,19 +609,54 @@ export const StartPage: React.FC<StartPageProps> = ({
               </div>
             </div>
 
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="adobe-field">
+                <label>Firmware Language</label>
+                <ThemedSelect
+                  value={firmwareLang}
+                  style={{ width: '100%', height: 28 }}
+                  onChange={(val) => setFirmwareLang(val as 'ino' | 'py' | 'c')}
+                  options={[
+                    { value: 'ino', label: 'Arduino (.ino)' },
+                    { value: 'py', label: 'MicroPython (.py)' },
+                    { value: 'c', label: 'Bare-Metal C (.c)' },
+                  ]}
+                />
+              </div>
+              <div className="adobe-field">
+                <label>PCB Dimensions</label>
+                <ThemedSelect
+                  value={pcbPreset}
+                  style={{ width: '100%', height: 28 }}
+                  onChange={(val) => setPcbPreset(val as '100x85' | '150x120' | '200x150')}
+                  options={[
+                    { value: '100x85', label: '100 × 85 mm' },
+                    { value: '150x120', label: '150 × 120 mm' },
+                    { value: '200x150', label: '200 × 150 mm' },
+                  ]}
+                />
+              </div>
+            </div>
+
             {selectedOpt && (
               <div
                 style={{
-                  fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 6,
+                  fontSize: 'calc(10.5px * var(--ui-font-scale, 1))',
                   color: 'var(--text-dim)',
                   background: 'var(--bg-dock)',
-                  padding: '6px 9px',
+                  padding: '8px 10px',
                   borderRadius: 'var(--ui-radius, 2px)',
                   border: '1px solid var(--border-subtle)',
                   fontFamily: 'var(--mono)',
                 }}
               >
-                {selectedOpt.mcu}
+                <div><span style={{ color: 'var(--text-dim)' }}>MCU:</span> <strong style={{ color: 'var(--text-bright)' }}>{selectedOpt.mcu.split('·')[0].trim()}</strong></div>
+                <div><span style={{ color: 'var(--text-dim)' }}>Logic:</span> <strong style={{ color: 'var(--accent)' }}>{selectedOpt.voltage}</strong></div>
+                <div><span style={{ color: 'var(--text-dim)' }}>Board:</span> {selectedOpt.name.split('(')[0].trim()}</div>
+                <div><span style={{ color: 'var(--text-dim)' }}>PCB:</span> {pcbPreset.replace('x', '×')} mm</div>
               </div>
             )}
 

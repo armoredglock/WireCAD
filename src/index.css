@@ -1077,10 +1077,14 @@ textarea:focus-visible {
 }
 
 .adobe-field {
-  flex: 1;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.adobe-form-grid .adobe-field {
+  flex: 1;
 }
 
 .adobe-field label {
@@ -1601,7 +1605,7 @@ textarea:focus-visible {
 }
 
 .cad-toolbar {
-  min-height: calc(38px * var(--ui-density, 1));
+  min-height: calc(34px * var(--ui-density, 1));
 }
 
 [data-reduced-motion='true'] *,

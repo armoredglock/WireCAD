@@ -432,6 +432,7 @@ export function App() {
   const [showNodeVoltages, setShowNodeVoltages] = useState<boolean>(false);
   const [showHeatmap, setShowHeatmap] = useState<boolean>(false);
   const [serialMode, setSerialMode] = useState<'log' | 'plotter'>('log');
+  const [serialTxInput, setSerialTxInput] = useState<string>('');
   const [pinnedProbes, setPinnedProbes] = useState<Array<{ label: string; netName?: string; lastV?: number; trigger?: 'none' | 'high' | 'low' }>>([]);
   const pinnedProbesRef = useRef(pinnedProbes);
   pinnedProbesRef.current = pinnedProbes;
@@ -4843,23 +4844,25 @@ export function App() {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    Serial Monitor · {sim.mcuEngineLabel}
+                    Serial · {sim.mcuEngineLabel}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, whiteSpace: 'nowrap' }}>
                     <span style={{ fontFamily: 'var(--mono)', fontWeight: 400, fontSize: 'calc(10.5px * var(--ui-font-scale, 1))' }}>
                       {sim.simTimeMs}ms · {sim.cycles.toLocaleString()} cyc
                     </span>
-                    <div className="cad-segmented" style={{ height: 18 }}>
+                    <div className="cad-segmented" style={{ padding: 1, height: 20 }}>
                       <button
-                        className={serialMode === 'log' ? 'active' : ''}
-                        style={{ height: 16, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                        type="button"
+                        className={`cad-segmented-btn ${serialMode === 'log' ? 'active' : ''}`}
+                        style={{ height: 16, padding: '0 7px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
                         onClick={() => setSerialMode('log')}
                       >
                         Log
                       </button>
                       <button
-                        className={serialMode === 'plotter' ? 'active' : ''}
-                        style={{ height: 16, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                        type="button"
+                        className={`cad-segmented-btn ${serialMode === 'plotter' ? 'active' : ''}`}
+                        style={{ height: 16, padding: '0 7px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
                         onClick={() => setSerialMode('plotter')}
                       >
                         Plotter
@@ -4937,6 +4940,44 @@ export function App() {
                     sim.serialOutput.map((line, i) => <div key={i}>{line}</div>)
                   )}
                 </div>
+                <form
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '4px 6px',
+                    borderTop: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-header)',
+                    flexShrink: 0,
+                  }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const msg = serialTxInput.trim();
+                    if (!msg) return;
+                    setSim((s) => {
+                      const next = { ...s, serialOutput: [...s.serialOutput, `[tx] > ${msg}`].slice(-80) };
+                      simRef.current = next;
+                      return next;
+                    });
+                    setSerialTxInput('');
+                  }}
+                >
+                  <input
+                    type="text"
+                    className="cad-input"
+                    style={{ flex: 1, height: 22, fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)' }}
+                    placeholder="Send Serial TX (e.g. 120 or ON)..."
+                    value={serialTxInput}
+                    onChange={(e) => setSerialTxInput(e.target.value)}
+                  />
+                  <button
+                    type="submit"
+                    className="cad-btn-secondary"
+                    style={{ height: 22, padding: '0 8px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
+                  >
+                    Send
+                  </button>
+                </form>
               </div>
 
               <div className="cad-console-pane">
