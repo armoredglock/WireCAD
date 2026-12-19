@@ -16,6 +16,10 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_LANGUAGE "English"
 
 Section "VolCAD"
+  ; Remove any legacy Electron installs so shortcuts/associations never launch stale Electron builds
+  RMDir /r "$LOCALAPPDATA\Programs\VolCAD"
+  RMDir /r "$LOCALAPPDATA\Programs\CirCAD"
+
   SetOutPath "$INSTDIR"
   File "/oname=VolCAD.exe" "target\x86_64-pc-windows-gnu\release\volcad.exe"
   WriteUninstaller "$INSTDIR\Uninstall.exe"

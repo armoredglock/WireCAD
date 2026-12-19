@@ -1224,11 +1224,11 @@ textarea:focus-visible {
   border: 1px solid transparent;
   color: #fff;
   font-family: var(--sans);
-  font-size: calc(13px * var(--ui-font-scale, 1));
-  font-weight: 500;
-  border-radius: 5px;
+  font-size: calc(12px * var(--ui-font-scale, 1));
+  font-weight: 600;
+  border-radius: var(--ui-radius, 2px);
   cursor: pointer;
-  transition: background-color 0.14s ease, transform 0.08s ease;
+  transition: background-color 0.1s ease;
 }
 
 .cad-btn-primary:hover:not(:disabled) {
@@ -1236,7 +1236,7 @@ textarea:focus-visible {
 }
 
 .cad-btn-primary:active:not(:disabled) {
-  transform: translateY(0.5px);
+  filter: brightness(0.95);
 }
 
 .cad-btn-primary:disabled {
@@ -1251,8 +1251,8 @@ textarea:focus-visible {
   border: 1px solid var(--border);
   color: var(--text-bright);
   font-family: var(--sans);
-  font-size: calc(13.5px * var(--ui-font-scale, 1));
-  border-radius: 4px;
+  font-size: calc(12px * var(--ui-font-scale, 1));
+  border-radius: var(--ui-radius, 2px);
   cursor: pointer;
 }
 

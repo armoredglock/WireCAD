@@ -194,211 +194,126 @@ export const StartPage: React.FC<StartPageProps> = ({
     <div
       style={{
         display: 'flex',
+        flexDirection: 'column',
         height: '100%',
         background: 'var(--bg-dock)',
         color: 'var(--text)',
         overflow: 'hidden',
       }}
     >
-      {/* Microsoft Fluent Left Navigation Rail */}
-      <aside
+      {/* Top Studio Header Bar */}
+      <header
         style={{
-          width: 232,
+          height: 40,
           background: 'var(--bg-header)',
-          borderRight: '1px solid var(--border)',
+          borderBottom: '1px solid var(--border)',
           display: 'flex',
-          flexDirection: 'column',
-          padding: '18px 14px',
-          gap: 10,
+          alignItems: 'center',
+          padding: '0 14px',
+          gap: 16,
           flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 2px 10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <img
             src="./icon.png"
             alt="VolCAD"
-            style={{ width: 28, height: 28, borderRadius: 'var(--ui-radius, 2px)', flexShrink: 0 }}
+            style={{ width: 22, height: 22, borderRadius: 'var(--ui-radius, 2px)' }}
           />
-          <div>
-            <div style={{ fontSize: 'calc(15px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
-              VolCAD
-            </div>
-            <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
-              EDA · v2.0.2
-            </div>
-          </div>
+          <span style={{ fontSize: 'calc(13.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.01em' }}>
+            VolCAD
+          </span>
+          <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+            v2.0.2
+          </span>
         </div>
 
-        <button
-          className="cad-btn-primary"
-          style={{ height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
-          onClick={handleCreate}
-        >
-          <PlusCircle size={14} /> Create Project
-        </button>
+        <nav style={{ display: 'flex', alignItems: 'stretch', height: '100%', gap: 2, marginLeft: 8 }}>
+          {(
+            [
+              { id: 'home', label: 'Workspace', icon: <Cpu size={13} /> },
+              { id: 'boards', label: `Boards (${BOARD_OPTIONS.length})`, icon: <LayoutGrid size={13} /> },
+              { id: 'templates', label: 'Templates', icon: <Sparkles size={13} /> },
+              { id: 'shortcuts', label: 'Shortcuts', icon: <Keyboard size={13} /> },
+            ] as const
+          ).map((item) => {
+            const active = homeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setHomeTab(item.id)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '0 11px',
+                  background: 'transparent',
+                  border: 'none',
+                  borderBottom: active ? '2px solid var(--accent)' : '2px solid transparent',
+                  color: active ? 'var(--text-bright)' : 'var(--text-dim)',
+                  fontWeight: active ? 600 : 500,
+                  fontSize: 'calc(12px * var(--ui-font-scale, 1))',
+                  cursor: 'pointer',
+                  fontFamily: 'var(--sans)',
+                }}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-        <button
-          className="cad-btn-secondary"
-          style={{ height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
-          onClick={handleOpenFolderDialog}
-        >
-          <FolderOpen size={14} /> Open Folder...
-        </button>
-
-        <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
-
-        {(
-          [
-            { id: 'home', label: 'Home', icon: <Cpu size={15} /> },
-            { id: 'boards', label: `Board Catalog (${BOARD_OPTIONS.length})`, icon: <LayoutGrid size={15} /> },
-            { id: 'templates', label: 'Starter Templates', icon: <Sparkles size={15} /> },
-            { id: 'shortcuts', label: 'Shortcuts & Guide', icon: <Keyboard size={15} /> },
-          ] as const
-        ).map((item) => {
-          const active = homeTab === item.id;
-          return (
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+          {availableUpdateVersion && onRestartToUpdate && (
             <button
-              key={item.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '7px 10px',
-                borderRadius: 'var(--ui-radius, 6px)',
-                background: active ? 'var(--bg-active)' : 'transparent',
-                border: 'none',
-                color: active ? 'var(--text-active)' : 'var(--text)',
-                fontWeight: active ? 600 : 500,
-                fontSize: 'calc(12.5px * var(--ui-font-scale, 1))',
-                cursor: 'pointer',
-                textAlign: 'left',
-              }}
-              onClick={() => setHomeTab(item.id)}
+              className="cad-btn-primary"
+              onClick={onRestartToUpdate}
+              disabled={Boolean(updateProgress)}
+              style={{ height: 24, padding: '0 10px', fontSize: 'calc(11.5px * var(--ui-font-scale, 1))' }}
             >
-              {item.icon}
-              <span>{item.label}</span>
+              {updateProgress ? `Updating ${updateProgress.percent}%` : `Update v${availableUpdateVersion}`}
             </button>
-          );
-        })}
-
-        <button
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '7px 10px',
-            borderRadius: 'var(--ui-radius, 6px)',
-            background: 'transparent',
-            border: 'none',
-            color: 'var(--text)',
-            fontWeight: 500,
-            fontSize: 'calc(12.5px * var(--ui-font-scale, 1))',
-            cursor: 'pointer',
-            textAlign: 'left',
-          }}
-          onClick={() => {
-            setSelectedBoard('blank');
-            setProjectName('Custom_Board_v1');
-            setHomeTab('home');
-          }}
-        >
-          <Layers size={15} color="var(--text-dim)" /> Blank Canvas
-        </button>
-
-        <div
-          style={{
-            marginTop: 8,
-            padding: '10px 10px',
-            borderRadius: 6,
-            background: 'var(--bg-dock)',
-            border: '1px solid var(--border-subtle)',
-            fontSize: 'calc(11px * var(--ui-font-scale, 1))',
-            color: 'var(--text-dim)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 4,
-          }}
-        >
-          <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: 'calc(11.5px * var(--ui-font-scale, 1))' }}>Environment</div>
-          <div>Recent Projects: {recent.length}</div>
-          <div>Boards Available: {BOARD_OPTIONS.length}</div>
-          <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={baseDir}>
-            Dir: {baseDir || 'Loading...'}
-          </div>
+          )}
+          <button
+            className="cad-btn-secondary"
+            style={{ height: 24, padding: '0 9px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            onClick={handleOpenFolderDialog}
+          >
+            <FolderOpen size={12} /> Open Folder...
+          </button>
+          {onOpenSettings && (
+            <button className="cad-tbtn" onClick={onOpenSettings} title="Preferences & Settings">
+              <Settings size={13} /> Settings
+            </button>
+          )}
+          {onToggleTheme && (
+            <button className="cad-tbtn" onClick={onToggleTheme} title="Toggle Theme">
+              {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
+            </button>
+          )}
+          {onOpenAbout && (
+            <button className="cad-tbtn" onClick={onOpenAbout} title="About VolCAD">
+              <Info size={13} /> About
+            </button>
+          )}
         </div>
+      </header>
 
-        <div style={{ flex: 1 }} />
-
-        {availableUpdateVersion && onRestartToUpdate && (
-          <button
-            className="cad-btn-primary"
-            onClick={onRestartToUpdate}
-            disabled={Boolean(updateProgress)}
-            title={`Update to VolCAD v${availableUpdateVersion}`}
-            style={{
-              width: '100%',
-              justifyContent: 'center',
-              height: 32,
-              fontWeight: 600,
-              cursor: updateProgress ? 'wait' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-            }}
-          >
-            {updateProgress ? `Updating ${updateProgress.percent}%...` : 'Restart to Update'}
-          </button>
-        )}
-
-        {onOpenAbout && (
-          <button
-            className="cad-tbtn"
-            style={{ width: '100%', justifyContent: 'center', height: 32 }}
-            onClick={onOpenAbout}
-            title="About VolCAD & Developer"
-          >
-            <Info size={14} /> About
-          </button>
-        )}
-
-        {onOpenSettings && (
-          <button
-            className="cad-tbtn"
-            style={{ width: '100%', justifyContent: 'center', height: 32 }}
-            onClick={onOpenSettings}
-            title="Open Preferences & Settings"
-          >
-            <Settings size={14} /> Settings
-          </button>
-        )}
-
-        {onToggleTheme && (
-          <button
-            className="cad-tbtn"
-            style={{ width: '100%', justifyContent: 'center', height: 32 }}
-            onClick={onToggleTheme}
-            title="Toggle Light / Dark Theme"
-          >
-            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-            {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-          </button>
-        )}
-      </aside>
-
-      {/* Main Fluent Content Area */}
+      {/* Main Content Area */}
       {homeTab === 'boards' ? (
-        <main style={{ flex: 1, padding: '22px 28px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <main style={{ flex: 1, padding: '18px 24px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 'calc(18px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>Supported Board Catalog</h2>
-              <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
-                Click any board to select it for your new project and return to Home.
+              <h2 style={{ margin: 0, fontSize: 'calc(15px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>Supported Board Catalog</h2>
+              <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
+                Select any target board to configure a new project.
               </div>
             </div>
             <input
               className="cad-input"
               style={{ width: 240 }}
-              placeholder="Filter boards (e.g. R4, ESP32, Pico)..."
+              placeholder="Filter boards (e.g. R4, ESP32, F405)..."
               value={boardFilter}
               onChange={(e) => setBoardFilter(e.target.value)}
             />
@@ -406,8 +321,8 @@ export const StartPage: React.FC<StartPageProps> = ({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
-              gap: 12,
+              gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+              gap: 10,
             }}
           >
             {BOARD_OPTIONS.filter(
@@ -427,27 +342,27 @@ export const StartPage: React.FC<StartPageProps> = ({
                   }}
                   style={{
                     textAlign: 'left',
-                    padding: 12,
-                    borderRadius: 6,
-                    background: 'var(--bg-header)',
+                    padding: '10px 12px',
+                    borderRadius: 'var(--ui-radius, 2px)',
+                    background: isSel ? 'var(--bg-active)' : 'var(--bg-header)',
                     border: isSel ? '1px solid var(--accent)' : '1px solid var(--border)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 6,
+                    gap: 5,
                     color: 'var(--text)',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontWeight: 600, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>{opt.name}</span>
-                    <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', padding: '1px 6px', borderRadius: 4, background: 'var(--bg-active)', color: 'var(--accent)', fontWeight: 600 }}>
+                    <span style={{ fontWeight: 600, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>{opt.name}</span>
+                    <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--accent)', fontWeight: 600 }}>
                       {opt.voltage}
                     </span>
                   </div>
-                  <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>{opt.mcu}</div>
+                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>{opt.mcu}</div>
                   {isSel && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontWeight: 600 }}>
-                      <CheckCircle2 size={12} /> Selected
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontWeight: 600 }}>
+                      <CheckCircle2 size={11} /> Active Target
                     </div>
                   )}
                 </button>
@@ -456,37 +371,38 @@ export const StartPage: React.FC<StartPageProps> = ({
           </div>
         </main>
       ) : homeTab === 'templates' ? (
-        <main style={{ flex: 1, padding: '22px 28px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <main style={{ flex: 1, padding: '18px 24px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 'calc(18px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>Starter Templates</h2>
-            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
-              Choose a pre-configured microcontroller &amp; circuit template to jump straight in.
+            <h2 style={{ margin: 0, fontSize: 'calc(15px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>Starter Templates</h2>
+            <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
+              Pre-wired circuits with matching firmware ready to simulate.
             </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
             {[
-              { key: 'arduino_uno' as BoardTemplateKey, title: 'Arduino Uno R3 · Blink & Button', desc: 'ATmega328P with LED, 220Ω resistor, tactile push button, and pre-written sketch.ino.' },
+              { key: 'arduino_uno' as BoardTemplateKey, title: 'Arduino Uno R3 · Blink & Button', desc: 'ATmega328P with LED, 220Ω resistor, tactile push button, and sketch.ino.' },
               { key: 'arduino_uno_r4_wifi' as BoardTemplateKey, title: 'Arduino UNO R4 WiFi · 12×8 Matrix', desc: 'Renesas RA4M1 + ESP32-S3 WiFi board with USB-C and Qwiic connector.' },
               { key: 'esp32_devkit' as BoardTemplateKey, title: 'ESP32 DevKit v1 · 3.3V IoT Node', desc: 'Dual-core 240 MHz WiFi/BLE module ready for sensors and actuators.' },
               { key: 'rpi_pico_w' as BoardTemplateKey, title: 'Raspberry Pi Pico W · MicroPython', desc: 'RP2040 + CYW43439 wireless board with MicroPython firmware support.' },
               { key: 'stm32_bluepill' as BoardTemplateKey, title: 'STM32F103 Blue Pill · ARM Cortex-M3', desc: '72 MHz STM32 starter layout for high-speed GPIO and PWM.' },
-              { key: 'blank' as BoardTemplateKey, title: 'Blank Schematic & PCB', desc: 'Empty 100×85 mm sheet for custom analog/digital circuits or breadboard prototyping.' },
+              { key: 'blank' as BoardTemplateKey, title: 'Blank Schematic & PCB', desc: 'Empty 100×85 mm sheet for custom analog/digital circuits or drone wiring.' },
             ].map((tpl) => {
               const opt = BOARD_OPTIONS.find((b) => b.key === tpl.key);
               return (
                 <div
                   key={tpl.key}
                   className="adobe-home-section"
-                  style={{ justifyContent: 'space-between', gap: 10 }}
+                  style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}
                 >
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: 'calc(13.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)', marginBottom: 4 }}>
+                    <div style={{ fontWeight: 600, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)', marginBottom: 4 }}>
                       {tpl.title}
                     </div>
-                    <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.45 }}>{tpl.desc}</div>
+                    <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.45 }}>{tpl.desc}</div>
                   </div>
                   <button
-                    className="adobe-pill-primary"
+                    className="cad-btn-primary"
+                    style={{ alignSelf: 'flex-start' }}
                     onClick={() => {
                       setSelectedBoard(tpl.key);
                       if (opt) setProjectName(opt.defaultProjectName);
@@ -501,27 +417,27 @@ export const StartPage: React.FC<StartPageProps> = ({
           </div>
         </main>
       ) : homeTab === 'shortcuts' ? (
-        <main style={{ flex: 1, padding: '22px 28px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <main style={{ flex: 1, padding: '18px 24px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 'calc(18px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>Keyboard Shortcuts &amp; Quick Guide</h2>
-            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
-              Essential shortcuts for fast schematic capture, wiring, and PCB layout.
+            <h2 style={{ margin: 0, fontSize: 'calc(15px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>Keyboard Shortcuts</h2>
+            <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
+              Essential controls for schematic capture, wiring, and PCB layout.
             </div>
           </div>
-          <div className="adobe-home-section" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10 }}>
+          <div className="adobe-home-section" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 8 }}>
             {[
-              ['R', 'Rotate selected component 90° CW'],
-              ['M', 'Mirror / flip selected component horizontally'],
-              ['W', 'Wire tool (Schematic) / Route trace (PCB)'],
-              ['L', 'Lasso select for multi-component move/delete'],
+              ['Ctrl + Shift + P', 'Open Command Palette'],
+              ['F5', 'Start / Pause Simulation'],
+              ['R', 'Rotate selected component 15° CW'],
+              ['M', 'Mirror component horizontally'],
+              ['W', 'Wire tool (Schematic) / Route (PCB)'],
+              ['L', 'Lasso multi-select'],
               ['P', 'Voltage & logic probe tool'],
-              ['V / Esc', 'Return to Select mode & cancel placement'],
-              ['Ctrl + Z / Ctrl + Y', 'Undo / Redo schematic & PCB edits'],
-              ['Ctrl + D', 'Duplicate selected component'],
-              ['Ctrl + Scroll', 'Zoom in / out at cursor position'],
-              ['Right-Click + Drag', 'Pan around the workspace canvas'],
-              ['Delete / Backspace', 'Delete selected component or wire'],
-              ['Ctrl + S', 'Save project to disk'],
+              ['V / Esc', 'Select mode & exit wire tool'],
+              ['Ctrl + Z / Y', 'Undo / Redo'],
+              ['Ctrl + D / Del', 'Duplicate / Delete selection'],
+              ['Ctrl + Tab', 'Cycle open design tabs'],
+              ['Ctrl + S', 'Save project'],
             ].map(([key, desc]) => (
               <div
                 key={key}
@@ -530,22 +446,22 @@ export const StartPage: React.FC<StartPageProps> = ({
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 10,
-                  padding: '8px 10px',
-                  borderRadius: 6,
+                  padding: '6px 9px',
+                  borderRadius: 'var(--ui-radius, 2px)',
                   background: 'var(--bg-dock)',
                   border: '1px solid var(--border-subtle)',
-                  fontSize: 'calc(12px * var(--ui-font-scale, 1))',
+                  fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
                 }}
               >
                 <span style={{ color: 'var(--text)' }}>{desc}</span>
                 <kbd
                   style={{
-                    padding: '2px 7px',
-                    borderRadius: 4,
+                    padding: '1px 6px',
+                    borderRadius: 'var(--ui-radius, 2px)',
                     background: 'var(--bg-header)',
-                    border: '1px solid var(--border-strong)',
+                    border: '1px solid var(--border)',
                     fontFamily: 'var(--mono)',
-                    fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                    fontSize: 'calc(10.5px * var(--ui-font-scale, 1))',
                     color: 'var(--text-bright)',
                     whiteSpace: 'nowrap',
                   }}
@@ -557,46 +473,51 @@ export const StartPage: React.FC<StartPageProps> = ({
           </div>
         </main>
       ) : (
-      <main
-        style={{
-          flex: 1,
-          padding: '22px 28px',
-          display: 'grid',
-          gridTemplateColumns: 'minmax(360px, 1fr) minmax(360px, 1.2fr)',
-          gap: 20,
-          alignItems: 'stretch',
-          minHeight: 0,
-          overflow: 'auto',
-        }}
-      >
-        {/* Left Column: New Project Configurator */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
-          {error && <div className="start-error">{error}</div>}
-
-          <section className="adobe-home-section" style={{ gap: 14, flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <div className="adobe-section-header">
-              <span>New Project</span>
+        <main
+          style={{
+            flex: 1,
+            display: 'grid',
+            gridTemplateColumns: '430px 1fr',
+            minHeight: 0,
+            overflow: 'hidden',
+          }}
+        >
+          {/* Left Flush Configurator */}
+          <aside
+            style={{
+              background: 'var(--bg-header)',
+              borderRight: '1px solid var(--border)',
+              padding: '16px 18px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              overflowY: 'auto',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-dim)' }}>
+                New Project Configuration
+              </span>
               {selectedOpt && (
-                <span style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontWeight: 600 }}>
-                  {selectedOpt.voltage} Logic
+                <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--accent)', fontWeight: 600 }}>
+                  {selectedOpt.voltage}
                 </span>
               )}
             </div>
 
-            {/* Live Microcontroller / Board Preview filling the space purposefully */}
+            {error && <div className="start-error">{error}</div>}
+
             <div
               style={{
-                flex: 1,
-                minHeight: 210,
+                height: 184,
                 background: 'var(--bg-canvas)',
                 border: '1px solid var(--border)',
-                borderRadius: 'var(--ui-radius, 3px)',
+                borderRadius: 'var(--ui-radius, 2px)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: 12,
-                position: 'relative',
+                padding: 8,
                 overflow: 'hidden',
               }}
             >
@@ -604,229 +525,231 @@ export const StartPage: React.FC<StartPageProps> = ({
                 <>
                   <ComponentPreview
                     kind={selectedBoard as ComponentKind}
-                    width={420}
-                    height={210}
+                    width={370}
+                    height={144}
                     showPins
                   />
-                  <div
-                    style={{
-                      marginTop: 6,
-                      fontSize: 'calc(11px * var(--ui-font-scale, 1))',
-                      color: 'var(--text-dim)',
-                      fontFamily: 'var(--mono)',
-                    }}
-                  >
+                  <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
                     {COMPONENT_LIBRARY[selectedBoard as ComponentKind].pins.length} Pins ·{' '}
                     {COMPONENT_LIBRARY[selectedBoard as ComponentKind].footprint.widthMm}×
-                    {COMPONENT_LIBRARY[selectedBoard as ComponentKind].footprint.heightMm} mm PCB Footprint
+                    {COMPONENT_LIBRARY[selectedBoard as ComponentKind].footprint.heightMm} mm
                   </div>
                 </>
               ) : (
-                <div style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: 'calc(12.5px * var(--ui-font-scale, 1))' }}>
-                  <Layers size={28} style={{ opacity: 0.45, marginBottom: 6 }} />
-                  <div>Blank Schematic &amp; PCB Workspace</div>
-                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', marginTop: 2 }}>
-                    Add any board, breadboard, or part from the workspace.
-                  </div>
+                <div style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: 'calc(12px * var(--ui-font-scale, 1))' }}>
+                  <Layers size={24} style={{ opacity: 0.45, marginBottom: 4 }} />
+                  <div>Blank Schematic &amp; PCB Canvas</div>
                 </div>
               )}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="adobe-field">
-                <label>Target Board</label>
-                <ThemedSelect
-                  value={selectedBoard}
-                  style={{ width: '100%', height: 32 }}
-                  onChange={(val) => {
-                    const k = val as BoardTemplateKey;
-                    setSelectedBoard(k);
-                    const found = BOARD_OPTIONS.find((b) => b.key === k);
-                    if (found) setProjectName(found.defaultProjectName);
-                  }}
-                  options={BOARD_OPTIONS.map((opt) => ({
-                    value: opt.key,
-                    label: opt.name,
-                    hint: opt.voltage,
-                  }))}
-                />
-              </div>
+            <div className="adobe-field">
+              <label>Target Board</label>
+              <ThemedSelect
+                value={selectedBoard}
+                style={{ width: '100%', height: 28 }}
+                onChange={(val) => {
+                  const k = val as BoardTemplateKey;
+                  setSelectedBoard(k);
+                  const found = BOARD_OPTIONS.find((b) => b.key === k);
+                  if (found) setProjectName(found.defaultProjectName);
+                }}
+                options={BOARD_OPTIONS.map((opt) => ({
+                  value: opt.key,
+                  label: opt.name,
+                  hint: opt.voltage,
+                }))}
+              />
+            </div>
 
-              <div className="adobe-field">
-                <label>Project Name</label>
+            <div className="adobe-field">
+              <label>Project Name</label>
+              <input
+                type="text"
+                className="cad-input"
+                value={projectName}
+                onChange={(e) => setProjectName(e.target.value)}
+              />
+            </div>
+
+            <div className="adobe-field">
+              <label>Location</label>
+              <div style={{ display: 'flex', gap: 6 }}>
                 <input
                   type="text"
                   className="cad-input"
-                  value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
+                  style={{ flex: 1 }}
+                  value={baseDir}
+                  onChange={(e) => setBaseDir(e.target.value)}
                 />
+                <button className="cad-btn-secondary" onClick={handleBrowseDir}>
+                  Browse...
+                </button>
               </div>
-
-              <div className="adobe-field">
-                <label>Location</label>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input
-                    type="text"
-                    className="cad-input"
-                    style={{ flex: 1 }}
-                    value={baseDir}
-                    onChange={(e) => setBaseDir(e.target.value)}
-                  />
-                  <button className="cad-btn-secondary" onClick={handleBrowseDir}>
-                    Browse...
-                  </button>
-                </div>
-              </div>
-
-              {selectedOpt && (
-                <div
-                  style={{
-                    fontSize: 'calc(12px * var(--ui-font-scale, 1))',
-                    color: 'var(--text-dim)',
-                    background: 'var(--bg-dock)',
-                    padding: '8px 10px',
-                    borderRadius: 6,
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <strong>{selectedOpt.name}</strong> — {selectedOpt.mcu} · Logic {selectedOpt.voltage}
-                </div>
-              )}
             </div>
-          </section>
-        </div>
 
-        {/* Right Column: Recent Projects + Quick Start + Workbench Capabilities */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 }}>
-          <section className="adobe-home-section" style={{ flex: recent.length > 0 ? 1 : '0 0 auto', minHeight: 120, display: 'flex', flexDirection: 'column' }}>
-            <div className="adobe-section-header">
-              <span>Recent Projects</span>
-              {recent.length > 0 && (
-                <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontWeight: 400 }}>
-                  {recent.length} saved
+            {selectedOpt && (
+              <div
+                style={{
+                  fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                  color: 'var(--text-dim)',
+                  background: 'var(--bg-dock)',
+                  padding: '6px 9px',
+                  borderRadius: 'var(--ui-radius, 2px)',
+                  border: '1px solid var(--border-subtle)',
+                  fontFamily: 'var(--mono)',
+                }}
+              >
+                {selectedOpt.mcu}
+              </div>
+            )}
+
+            <div style={{ marginTop: 'auto', display: 'flex', gap: 8, paddingTop: 6 }}>
+              <button
+                className="cad-btn-primary"
+                style={{ flex: 1, height: 30, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                onClick={handleCreate}
+              >
+                <PlusCircle size={13} /> Create Project
+              </button>
+              <button
+                className="cad-btn-secondary"
+                style={{ height: 30, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={() => {
+                  setSelectedBoard('blank');
+                  setProjectName('Custom_Board_v1');
+                }}
+              >
+                <Layers size={13} /> Blank
+              </button>
+            </div>
+          </aside>
+
+          {/* Right Project Hub */}
+          <section style={{ padding: '16px 22px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="adobe-home-section">
+              <div className="adobe-section-header">
+                <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-dim)' }}>
+                  Recent Projects
                 </span>
+                <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontWeight: 400 }}>
+                  {recent.length} {recent.length === 1 ? 'project' : 'projects'}
+                </span>
+              </div>
+
+              {recent.length === 0 ? (
+                <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', padding: '6px 0' }}>
+                  No recent projects yet. Configure a board on the left or launch a starter circuit below.
+                </div>
+              ) : (
+                <div className="start-recent-list" style={{ maxHeight: 220 }}>
+                  {recent.map((entry) => (
+                    <div
+                      key={entry.folderPath}
+                      className="start-recent-item"
+                      onClick={() => handleOpenRecent(entry)}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="start-recent-name">{entry.name}</div>
+                        <div className="start-recent-path">{entry.folderPath}</div>
+                      </div>
+                      <div className="start-recent-meta">
+                        <span>{entry.boardLabel}</span>
+                        <span>{new Date(entry.updatedAt).toLocaleDateString()}</span>
+                      </div>
+                      <button
+                        className="start-recent-remove"
+                        title="Remove from Recent"
+                        onClick={(e) => handleRemoveRecent(e, entry.folderPath)}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 
-            {recent.length === 0 ? (
-              <div className="start-empty" style={{ padding: '18px 14px' }}>
-                No recent projects yet. Create a new project on the left, open a folder, or launch a starter below.
+            <div className="adobe-home-section">
+              <div className="adobe-section-header">
+                <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-dim)' }}>
+                  Quick Start Circuits
+                </span>
+                <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontWeight: 400 }}>
+                  Pre-wired
+                </span>
               </div>
-            ) : (
-              <div className="start-recent-list" style={{ flex: 1, maxHeight: 240 }}>
-                {recent.map((entry) => (
-                  <div
-                    key={entry.folderPath}
-                    className="start-recent-item"
-                    onClick={() => handleOpenRecent(entry)}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+                {[
+                  { key: 'arduino_uno' as BoardTemplateKey, title: 'Arduino Uno R3', sub: 'ATmega328P · Blink' },
+                  { key: 'arduino_uno_r4_wifi' as BoardTemplateKey, title: 'UNO R4 WiFi', sub: 'RA4M1 + ESP32-S3' },
+                  { key: 'esp32_devkit' as BoardTemplateKey, title: 'ESP32 DevKit v1', sub: 'Wi-Fi · GPIO2' },
+                  { key: 'rpi_pico' as BoardTemplateKey, title: 'Raspberry Pi Pico', sub: 'RP2040 · GP25' },
+                  { key: 'stm32_nucleo' as BoardTemplateKey, title: 'STM32 Nucleo-64', sub: 'STM32F4 · ST-LINK' },
+                  { key: 'blank' as BoardTemplateKey, title: 'Blank Schematic', sub: 'Empty Grid & PCB' },
+                ].map((tpl) => (
+                  <button
+                    key={tpl.key}
+                    type="button"
+                    className="adobe-preset-card"
+                    onClick={() => {
+                      const name =
+                        tpl.key === 'blank'
+                          ? 'Custom_Board_v1'
+                          : BOARD_OPTIONS.find((b) => b.key === tpl.key)?.defaultProjectName ?? 'Project_v1';
+                      const proj = createStarterForBoard(tpl.key, name);
+                      const label = BOARD_OPTIONS.find((b) => b.key === tpl.key)?.name ?? 'Custom';
+                      onOpenProject(proj, '', label);
+                    }}
                   >
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div className="start-recent-name">{entry.name}</div>
-                      <div className="start-recent-path">{entry.folderPath}</div>
+                    <div style={{ fontWeight: 600, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+                      {tpl.title}
                     </div>
-                    <div className="start-recent-meta">
-                      <span>{entry.boardLabel}</span>
-                      <span>{new Date(entry.updatedAt).toLocaleDateString()}</span>
+                    <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)', marginTop: 2 }}>
+                      {tpl.sub}
                     </div>
-                    <button
-                      className="start-recent-remove"
-                      title="Remove from Recent"
-                      onClick={(e) => handleRemoveRecent(e, entry.folderPath)}
-                    >
-                      <X size={13} />
-                    </button>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="adobe-home-section">
+              <div className="adobe-section-header">
+                <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--text-dim)' }}>
+                  Engine &amp; Export Matrix
+                </span>
+                <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontWeight: 400 }}>
+                  Rust / WebView2
+                </span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+                {[
+                  { label: 'Simulation & Debug', val: 'MNA + avr8js · Step · Serial Plotter' },
+                  { label: 'Drone & Flight Kit', val: 'F405 FC · PDB · 30A ESC · BLDC · VTX' },
+                  { label: 'PCB & 3D Studio', val: 'F.Cu / B.Cu · DRC · 3D Isometric' },
+                  { label: 'Manufacturing Exports', val: 'Gerber · PDF · SVG · SPICE · KiCad' },
+                ].map((cap) => (
+                  <div
+                    key={cap.label}
+                    style={{
+                      padding: '7px 10px',
+                      borderRadius: 'var(--ui-radius, 2px)',
+                      background: 'var(--bg-dock)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)' }}>
+                      {cap.label}
+                    </div>
+                    <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)', marginTop: 2 }}>
+                      {cap.val}
+                    </div>
                   </div>
                 ))}
               </div>
-            )}
-          </section>
-
-          <section className="adobe-home-section" style={{ gap: 10 }}>
-            <div className="adobe-section-header" style={{ marginBottom: 6 }}>
-              <span>Quick Start Circuits</span>
-              <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontWeight: 400 }}>
-                Templates
-              </span>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-              {[
-                { key: 'arduino_uno' as BoardTemplateKey, title: 'Arduino Uno R3', sub: 'ATmega328P · Blink + Button' },
-                { key: 'arduino_uno_r4_wifi' as BoardTemplateKey, title: 'Arduino UNO R4 WiFi', sub: 'RA4M1 + ESP32-S3 · 12×8 Matrix' },
-                { key: 'esp32_devkit' as BoardTemplateKey, title: 'ESP32 DevKit v1', sub: 'Wi-Fi MCU · GPIO2 Demo' },
-                { key: 'rpi_pico' as BoardTemplateKey, title: 'Raspberry Pi Pico', sub: 'RP2040 · GP25 Blink' },
-                { key: 'stm32_nucleo' as BoardTemplateKey, title: 'STM32 Nucleo-64', sub: 'STM32F4 · ST-LINK Headers' },
-                { key: 'blank' as BoardTemplateKey, title: 'Blank Schematic', sub: 'Empty Grid & PCB Canvas' },
-              ].map((tpl) => (
-                <button
-                  key={tpl.key}
-                  type="button"
-                  className="cad-tbtn"
-                  style={{
-                    height: 'auto',
-                    padding: '8px 10px',
-                    flexDirection: 'column',
-                    alignItems: 'flex-start',
-                    gap: 2,
-                    borderColor: 'var(--border)',
-                    background: 'var(--bg-dock)',
-                    textAlign: 'left',
-                  }}
-                  onClick={() => {
-                    const name =
-                      tpl.key === 'blank'
-                        ? 'Custom_Board_v1'
-                        : BOARD_OPTIONS.find((b) => b.key === tpl.key)?.defaultProjectName ?? 'Project_v1';
-                    const proj = createStarterForBoard(tpl.key, name);
-                    const label = BOARD_OPTIONS.find((b) => b.key === tpl.key)?.name ?? 'Custom';
-                    onOpenProject(proj, '', label);
-                  }}
-                >
-                  <span style={{ fontWeight: 600, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
-                    {tpl.title}
-                  </span>
-                  <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
-                    {tpl.sub}
-                  </span>
-                </button>
-              ))}
             </div>
           </section>
-
-          <section className="adobe-home-section" style={{ gap: 8 }}>
-            <div className="adobe-section-header" style={{ marginBottom: 4 }}>
-              <span>Toolchain &amp; Engines</span>
-              <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
-                Rust / WebView2
-              </span>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-              {[
-                { label: 'Simulation & Debug', val: 'MNA + avr8js · Step · Plotter' },
-                { label: 'Drone & Robotics', val: 'F405 FC · PDB · 30A ESC · BLDC' },
-                { label: 'PCB & 3D Studio', val: 'F.Cu/B.Cu · DRC · 3D Isometric' },
-                { label: 'Pro Exports', val: 'Gerber · PDF · SVG · SPICE · KiCad' },
-              ].map((cap) => (
-                <div
-                  key={cap.label}
-                  style={{
-                    padding: '6px 9px',
-                    borderRadius: 'var(--ui-radius, 2px)',
-                    background: 'var(--bg-dock)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)' }}>
-                    {cap.label}
-                  </div>
-                  <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)', marginTop: 1 }}>
-                    {cap.val}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      </main>
+        </main>
       )}
     </div>
   );
