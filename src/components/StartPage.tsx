@@ -213,11 +213,20 @@ export const StartPage: React.FC<StartPageProps> = ({
           flexShrink: 0,
         }}
       >
-        <div style={{ padding: '4px 4px 12px' }}>
-          <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.02em' }}>
-            VolCAD
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 2px 10px' }}>
+          <img
+            src="./icon.png"
+            alt="VolCAD"
+            style={{ width: 28, height: 28, borderRadius: 'var(--ui-radius, 2px)', flexShrink: 0 }}
+          />
+          <div>
+            <div style={{ fontSize: 'calc(15px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
+              VolCAD
+            </div>
+            <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+              EDA · v2.0.2
+            </div>
           </div>
-          <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>Electronics Studio</div>
         </div>
 
         <button
@@ -735,8 +744,8 @@ export const StartPage: React.FC<StartPageProps> = ({
           <section className="adobe-home-section" style={{ gap: 10 }}>
             <div className="adobe-section-header" style={{ marginBottom: 6 }}>
               <span>Quick Start Circuits</span>
-              <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontWeight: 400 }}>
-                1-Click Launch
+              <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontWeight: 400 }}>
+                Templates
               </span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
@@ -785,9 +794,9 @@ export const StartPage: React.FC<StartPageProps> = ({
 
           <section className="adobe-home-section" style={{ gap: 8 }}>
             <div className="adobe-section-header" style={{ marginBottom: 4 }}>
-              <span>Workbench Capabilities</span>
-              <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontFamily: 'var(--mono)' }}>
-                100% Offline
+              <span>Toolchain &amp; Engines</span>
+              <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+                Rust / WebView2
               </span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
@@ -800,8 +809,8 @@ export const StartPage: React.FC<StartPageProps> = ({
                 <div
                   key={cap.label}
                   style={{
-                    padding: '7px 10px',
-                    borderRadius: 4,
+                    padding: '6px 9px',
+                    borderRadius: 'var(--ui-radius, 2px)',
                     background: 'var(--bg-dock)',
                     border: '1px solid var(--border-subtle)',
                   }}
