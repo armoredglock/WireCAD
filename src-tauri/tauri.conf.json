@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "CircuitForge Studio",
-  "version": "0.1.0",
-  "identifier": "dev.circuitforge.studio",
+  "productName": "VolCAD",
+  "version": "2.0.2",
+  "identifier": "dev.volcad.studio",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
@@ -12,9 +12,12 @@
   "app": {
     "windows": [
       {
-        "title": "CircuitForge Studio — PCB & Circuit Simulator",
-        "width": 1440,
-        "height": 900,
+        "label": "main",
+        "title": "VolCAD",
+        "width": 1400,
+        "height": 860,
+        "minWidth": 960,
+        "minHeight": 620,
         "resizable": true
       }
     ],
@@ -24,6 +27,15 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all"
+    "targets": ["nsis"],
+    "icon": [
+      "../build/icon.png",
+      "../build/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }

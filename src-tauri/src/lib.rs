@@ -1,0 +1,738 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::fs;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+
+static ALLOW_CLOSE: AtomicBool = AtomicBool::new(false);
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentProjectEntry {
+    pub name: String,
+    pub folder_path: String,
+    pub board_label: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateProjectResult {
+    pub folder_path: String,
+    pub entry: RecentProjectEntry,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenProjectResult {
+    pub folder_path: String,
+    pub board_label: String,
+    pub project: Value,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveProjectResult {
+    pub ok: bool,
+    pub saved_at: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GerberExportResult {
+    pub gerber_dir: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PdfExportResult {
+    pub saved: bool,
+    pub file_path: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCheckResult {
+    pub has_update: bool,
+    pub current_version: String,
+    pub latest_version: Option<String>,
+    pub release_name: Option<String>,
+    pub release_url: Option<String>,
+    pub download_url: Option<String>,
+    pub notes: Option<String>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallUpdateResult {
+    pub ok: bool,
+    pub opened_browser: Option<bool>,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProgress {
+    percent: u8,
+    status: String,
+}
+
+fn now_iso() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    format!("{}", secs)
+}
+
+fn sanitize_name(name: &str) -> String {
+    let cleaned: String = name
+        .trim()
+        .chars()
+        .map(|c| {
+            if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        "VolCAD_Project".to_string()
+    } else {
+        cleaned
+    }
+}
+
+fn recent_file_path(app: &AppHandle) -> PathBuf {
+    let base = app
+        .path()
+        .app_data_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("volcad"));
+    let _ = fs::create_dir_all(&base);
+    base.join("recent-projects.json")
+}
+
+fn read_recent(app: &AppHandle) -> Vec<RecentProjectEntry> {
+    let p = recent_file_path(app);
+    if !p.exists() {
+        return Vec::new();
+    }
+    fs::read_to_string(p)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Vec<RecentProjectEntry>>(&s).ok())
+        .unwrap_or_default()
+}
+
+fn write_recent(app: &AppHandle, list: &[RecentProjectEntry]) {
+    let p = recent_file_path(app);
+    let trimmed: Vec<_> = list.iter().take(20).cloned().collect();
+    if let Ok(json) = serde_json::to_string_pretty(&trimmed) {
+        let _ = fs::write(p, json);
+    }
+}
+
+fn upsert_recent(app: &AppHandle, entry: RecentProjectEntry) {
+    let mut list = read_recent(app);
+    list.retain(|r| r.folder_path != entry.folder_path);
+    list.insert(0, entry);
+    write_recent(app, &list);
+}
+
+fn write_project_bundle(folder_path: &Path, project: &Value, board_label: &str) -> Result<(), String> {
+    fs::create_dir_all(folder_path).map_err(|e| e.to_string())?;
+    let firmware_dir = folder_path.join("firmware");
+    fs::create_dir_all(&firmware_dir).map_err(|e| e.to_string())?;
+
+    let mut proj_json = serde_json::to_string_pretty(project).map_err(|e| e.to_string())?;
+    proj_json.push('\n');
+    fs::write(folder_path.join("project.volcad.json"), proj_json).map_err(|e| e.to_string())?;
+
+    if let Some(files) = project.get("files").and_then(|v| v.as_array()) {
+        for f in files {
+            if let (Some(name), Some(content)) = (
+                f.get("name").and_then(|v| v.as_str()),
+                f.get("content").and_then(|v| v.as_str()),
+            ) {
+                let safe = sanitize_name(name);
+                let _ = fs::write(firmware_dir.join(safe), content);
+            }
+        }
+    }
+
+    let meta = serde_json::json!({
+        "name": project.get("name").and_then(|v| v.as_str()).unwrap_or("VolCAD Project"),
+        "boardLabel": board_label,
+        "updatedAt": now_iso(),
+    });
+    fs::write(
+        folder_path.join(".volcad-meta.json"),
+        serde_json::to_string_pretty(&meta).unwrap_or_default(),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn compare_semver(a: &str, b: &str) -> i32 {
+    let parse = |s: &str| -> Vec<i32> {
+        s.trim_start_matches(['v', 'V'])
+            .split('-')
+            .next()
+            .unwrap_or("0")
+            .split('.')
+            .map(|p| p.parse::<i32>().unwrap_or(0))
+            .collect()
+    };
+    let pa = parse(a);
+    let pb = parse(b);
+    let len = pa.len().max(pb.len());
+    for i in 0..len {
+        let va = *pa.get(i).unwrap_or(&0);
+        let vb = *pb.get(i).unwrap_or(&0);
+        if va > vb {
+            return 1;
+        }
+        if va < vb {
+            return -1;
+        }
+    }
+    0
+}
+
+#[tauri::command]
+fn cad_get_default_projects_dir(app: AppHandle) -> String {
+    let docs = app
+        .path()
+        .document_dir()
+        .unwrap_or_else(|_| std::env::temp_dir());
+    let dir = docs.join("VolCAD Projects");
+    let _ = fs::create_dir_all(&dir);
+    dir.to_string_lossy().to_string()
+}
+
+#[tauri::command]
+fn cad_pick_directory() -> Option<String> {
+    rfd::FileDialog::new()
+        .pick_folder()
+        .map(|p| p.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn cad_create_project_folder(
+    app: AppHandle,
+    base_dir: String,
+    name: String,
+    project: Value,
+    board_label: String,
+) -> Result<CreateProjectResult, String> {
+    let safe_name = sanitize_name(&name);
+    let mut folder = PathBuf::from(&base_dir).join(&safe_name);
+    if folder.exists() {
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs() % 10000)
+            .unwrap_or(1);
+        folder = PathBuf::from(&base_dir).join(format!("{}_{}", safe_name, ts));
+    }
+    write_project_bundle(&folder, &project, &board_label)?;
+    let entry = RecentProjectEntry {
+        name: project
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or(&safe_name)
+            .to_string(),
+        folder_path: folder.to_string_lossy().to_string(),
+        board_label,
+        updated_at: now_iso(),
+    };
+    upsert_recent(&app, entry.clone());
+    Ok(CreateProjectResult {
+        folder_path: entry.folder_path.clone(),
+        entry,
+    })
+}
+
+#[tauri::command]
+fn cad_open_project_folder(app: AppHandle, folder_path: Option<String>) -> Result<Option<OpenProjectResult>, String> {
+    let target = match folder_path {
+        Some(p) if !p.trim().is_empty() => PathBuf::from(p),
+        _ => match rfd::FileDialog::new().pick_folder() {
+            Some(p) => p,
+            None => return Ok(None),
+        },
+    };
+
+    let proj_file = if target.join("project.volcad.json").exists() {
+        target.join("project.volcad.json")
+    } else if target.join("project.circuitforge.json").exists() {
+        target.join("project.circuitforge.json")
+    } else {
+        return Err("Selected folder does not contain a VolCAD project file.".to_string());
+    };
+
+    let raw = fs::read_to_string(&proj_file).map_err(|e| e.to_string())?;
+    let project: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+
+    let mut board_label = "Custom".to_string();
+    if let Ok(meta_raw) = fs::read_to_string(target.join(".volcad-meta.json")) {
+        if let Ok(meta) = serde_json::from_str::<Value>(&meta_raw) {
+            if let Some(lbl) = meta.get("boardLabel").and_then(|v| v.as_str()) {
+                board_label = lbl.to_string();
+            }
+        }
+    }
+
+    let entry = RecentProjectEntry {
+        name: project
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("VolCAD Project")
+            .to_string(),
+        folder_path: target.to_string_lossy().to_string(),
+        board_label: board_label.clone(),
+        updated_at: now_iso(),
+    };
+    upsert_recent(&app, entry);
+
+    Ok(Some(OpenProjectResult {
+        folder_path: target.to_string_lossy().to_string(),
+        board_label,
+        project,
+    }))
+}
+
+#[tauri::command]
+fn cad_save_project_to_folder(
+    app: AppHandle,
+    folder_path: String,
+    project: Value,
+    board_label: String,
+) -> Result<SaveProjectResult, String> {
+    let target = PathBuf::from(&folder_path);
+    write_project_bundle(&target, &project, &board_label)?;
+    let ts = now_iso();
+    upsert_recent(
+        &app,
+        RecentProjectEntry {
+            name: project
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("VolCAD Project")
+                .to_string(),
+            folder_path,
+            board_label,
+            updated_at: ts.clone(),
+        },
+    );
+    Ok(SaveProjectResult {
+        ok: true,
+        saved_at: ts,
+    })
+}
+
+#[tauri::command]
+fn cad_export_gerbers_to_folder(folder_path: String, bundle: Value) -> Result<GerberExportResult, String> {
+    let gerber_dir = PathBuf::from(&folder_path).join("gerbers");
+    fs::create_dir_all(&gerber_dir).map_err(|e| e.to_string())?;
+    let files = [
+        ("F.Cu.gtl", "topCopper"),
+        ("B.Cu.gbl", "bottomCopper"),
+        ("F.Mask.gts", "topMask"),
+        ("F.SilkS.gto", "topSilk"),
+        ("Edge.Cuts.gm1", "outline"),
+        ("drill.drl", "drill"),
+        ("README.txt", "readme"),
+    ];
+    for (fname, key) in files {
+        if let Some(content) = bundle.get(key).and_then(|v| v.as_str()) {
+            fs::write(gerber_dir.join(fname), content).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(GerberExportResult {
+        gerber_dir: gerber_dir.to_string_lossy().to_string(),
+    })
+}
+
+#[tauri::command]
+fn cad_export_project_pdf(html: String, default_file_name: String) -> Result<PdfExportResult, String> {
+    let save_path = rfd::FileDialog::new()
+        .add_filter("PDF Document", &["pdf"])
+        .set_file_name(&default_file_name)
+        .save_file();
+
+    let Some(out_pdf) = save_path else {
+        return Ok(PdfExportResult {
+            saved: false,
+            file_path: None,
+        });
+    };
+
+    let tmp_html = std::env::temp_dir().join(format!("volcad-export-{}.html", now_iso()));
+    fs::write(&tmp_html, html).map_err(|e| e.to_string())?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let edge_candidates = [
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        ];
+        let edge = edge_candidates.iter().find(|p| Path::new(p).exists());
+        if let Some(edge_bin) = edge {
+            let status = Command::new(edge_bin)
+                .args([
+                    "--headless",
+                    "--disable-gpu",
+                    "--no-pdf-header-footer",
+                    &format!("--print-to-pdf={}", out_pdf.to_string_lossy()),
+                    &tmp_html.to_string_lossy(),
+                ])
+                .status();
+            let _ = fs::remove_file(&tmp_html);
+            if status.map(|s| s.success()).unwrap_or(false) && out_pdf.exists() {
+                return Ok(PdfExportResult {
+                    saved: true,
+                    file_path: Some(out_pdf.to_string_lossy().to_string()),
+                });
+            }
+        }
+        let _ = Command::new("cmd")
+            .args(["/C", "start", "", &tmp_html.to_string_lossy()])
+            .spawn();
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = Command::new("open").arg(&tmp_html).spawn();
+    }
+
+    Ok(PdfExportResult {
+        saved: true,
+        file_path: Some(out_pdf.to_string_lossy().to_string()),
+    })
+}
+
+#[tauri::command]
+fn cad_get_recent_projects(app: AppHandle) -> Vec<RecentProjectEntry> {
+    read_recent(&app)
+}
+
+#[tauri::command]
+fn cad_remove_recent_project(app: AppHandle, folder_path: String) -> Vec<RecentProjectEntry> {
+    let mut list = read_recent(&app);
+    list.retain(|r| r.folder_path != folder_path);
+    write_recent(&app, &list);
+    list
+}
+
+#[tauri::command]
+fn cad_show_item_in_folder(target_path: String) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = Command::new("explorer")
+            .args(["/select,", &target_path])
+            .spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = Command::new("open").args(["-R", &target_path]).spawn();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = Command::new("xdg-open").arg(&target_path).spawn();
+    }
+}
+
+#[tauri::command]
+fn cad_open_external(url: String) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = Command::new("open").arg(&url).spawn();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = Command::new("xdg-open").arg(&url).spawn();
+    }
+}
+
+#[tauri::command]
+fn cad_check_for_updates(app: AppHandle, repo_slug: String) -> UpdateCheckResult {
+    let current = app.package_info().version.to_string();
+    let slug = if repo_slug.trim().is_empty() {
+        "armoredglock/VolCAD".to_string()
+    } else {
+        repo_slug.trim().to_string()
+    };
+
+    let api_url = format!("https://api.github.com/repos/{}/releases/latest", slug);
+    let resp = ureq::get(&api_url)
+        .set("User-Agent", "VolCAD-Updater")
+        .set("Accept", "application/vnd.github+json")
+        .call();
+
+    match resp {
+        Ok(r) => {
+            if let Ok(json) = r.into_json::<Value>() {
+                let tag = json
+                    .get("tag_name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("0.0.0");
+                let latest = tag.trim_start_matches(['v', 'V']).to_string();
+                let has_update = compare_semver(&latest, &current) > 0;
+                let assets = json.get("assets").and_then(|v| v.as_array());
+                let download_url = assets.and_then(|arr| {
+                    arr.iter().find_map(|a| {
+                        let name = a.get("name")?.as_str()?;
+                        let url = a.get("browser_download_url")?.as_str()?;
+                        #[cfg(target_os = "windows")]
+                        if name.to_lowercase().ends_with(".exe") {
+                            return Some(url.to_string());
+                        }
+                        #[cfg(target_os = "macos")]
+                        if name.to_lowercase().ends_with(".dmg") && name.to_lowercase().contains("x64") {
+                            return Some(url.to_string());
+                        }
+                        #[cfg(target_os = "linux")]
+                        if name.to_lowercase().ends_with(".appimage") {
+                            return Some(url.to_string());
+                        }
+                        None
+                    })
+                });
+                return UpdateCheckResult {
+                    has_update,
+                    current_version: current,
+                    latest_version: Some(latest),
+                    release_name: json
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string()),
+                    release_url: json
+                        .get("html_url")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string()),
+                    download_url,
+                    notes: json
+                        .get("body")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string()),
+                    error: None,
+                };
+            }
+        }
+        Err(e) => {
+            return UpdateCheckResult {
+                has_update: false,
+                current_version: current,
+                latest_version: None,
+                release_name: None,
+                release_url: None,
+                download_url: None,
+                notes: None,
+                error: Some(format!("Update check failed: {}", e)),
+            };
+        }
+    }
+
+    UpdateCheckResult {
+        has_update: false,
+        current_version: current,
+        latest_version: None,
+        release_name: None,
+        release_url: None,
+        download_url: None,
+        notes: None,
+        error: Some("Unable to parse GitHub release response".to_string()),
+    }
+}
+
+#[tauri::command]
+fn cad_download_and_install_update(app: AppHandle, download_url: String) -> InstallUpdateResult {
+    let emit_prog = |percent: u8, status: &str| {
+        let _ = app.emit(
+            "cad:update-progress",
+            UpdateProgress {
+                percent,
+                status: status.to_string(),
+            },
+        );
+    };
+
+    emit_prog(2, "Connecting to GitHub...");
+    let resp = match ureq::get(&download_url)
+        .set("User-Agent", "VolCAD-Updater")
+        .call()
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return InstallUpdateResult {
+                ok: false,
+                opened_browser: None,
+                error: Some(e.to_string()),
+            };
+        }
+    };
+
+    let total: u64 = resp
+        .header("content-length")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let ext = if download_url.to_lowercase().ends_with(".dmg") {
+        ".dmg"
+    } else if download_url.to_lowercase().ends_with(".appimage") {
+        ".AppImage"
+    } else {
+        ".exe"
+    };
+    let dest = std::env::temp_dir().join(format!("VolCAD-update-{}{}", now_iso(), ext));
+    let mut file = match fs::File::create(&dest) {
+        Ok(f) => f,
+        Err(e) => {
+            return InstallUpdateResult {
+                ok: false,
+                opened_browser: None,
+                error: Some(e.to_string()),
+            };
+        }
+    };
+
+    let mut reader = resp.into_reader();
+    let mut buf = [0u8; 65536];
+    let mut downloaded: u64 = 0;
+    let mut last_pct: u8 = 0;
+    loop {
+        match reader.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                if let Err(e) = file.write_all(&buf[..n]) {
+                    return InstallUpdateResult {
+                        ok: false,
+                        opened_browser: None,
+                        error: Some(e.to_string()),
+                    };
+                }
+                downloaded += n as u64;
+                if total > 0 {
+                    let pct = ((downloaded * 98) / total).min(98) as u8;
+                    if pct > last_pct {
+                        last_pct = pct;
+                        emit_prog(pct, &format!("Downloading update ({}%)...", pct));
+                    }
+                }
+            }
+            Err(e) => {
+                return InstallUpdateResult {
+                    ok: false,
+                    opened_browser: None,
+                    error: Some(e.to_string()),
+                };
+            }
+        }
+    }
+    drop(file);
+    emit_prog(100, "Installing update & restarting...");
+
+    #[cfg(target_os = "windows")]
+    if ext == ".exe" {
+        let local_app = std::env::var("LOCALAPPDATA").unwrap_or_default();
+        let installed_exe = PathBuf::from(&local_app)
+            .join("VolCAD")
+            .join("VolCAD.exe");
+        let current_exe = std::env::current_exe().unwrap_or_else(|_| installed_exe.clone());
+        let ps_file = std::env::temp_dir().join(format!("volcad-update-{}.ps1", now_iso()));
+        let safe_dest = dest.to_string_lossy().replace('\'', "''");
+        let safe_inst = installed_exe.to_string_lossy().replace('\'', "''");
+        let safe_curr = current_exe.to_string_lossy().replace('\'', "''");
+        let safe_ps = ps_file.to_string_lossy().replace('\'', "''");
+        let pid = std::process::id();
+        let ps_script = format!(
+            "$ErrorActionPreference = 'SilentlyContinue'\r\n\
+             for ($i = 0; $i -lt 20; $i++) {{\r\n\
+               if (-not (Get-Process -Id {pid} -ErrorAction SilentlyContinue)) {{ break }}\r\n\
+               Start-Sleep -Milliseconds 300\r\n\
+             }}\r\n\
+             Get-Process -Name 'VolCAD','volcad' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\r\n\
+             Start-Sleep -Milliseconds 400\r\n\
+             Start-Process -FilePath '{safe_dest}' -ArgumentList '/S' -PassThru -Wait | Out-Null\r\n\
+             Start-Sleep -Milliseconds 600\r\n\
+             Remove-Item -LiteralPath '{safe_dest}' -Force -ErrorAction SilentlyContinue\r\n\
+             $targetExe = if (Test-Path -LiteralPath '{safe_inst}') {{ '{safe_inst}' }} elseif (Test-Path -LiteralPath '{safe_curr}') {{ '{safe_curr}' }} else {{ $null }}\r\n\
+             if ($targetExe) {{ Start-Process -FilePath $targetExe }}\r\n\
+             Remove-Item -LiteralPath '{safe_ps}' -Force -ErrorAction SilentlyContinue\r\n"
+        );
+        let _ = fs::write(&ps_file, ps_script);
+        let _ = Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-WindowStyle",
+                "Hidden",
+                "-File",
+                &ps_file.to_string_lossy(),
+            ])
+            .spawn();
+        ALLOW_CLOSE.store(true, Ordering::SeqCst);
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            app.exit(0);
+        });
+        return InstallUpdateResult {
+            ok: true,
+            opened_browser: None,
+            error: None,
+        };
+    }
+
+    cad_open_external(dest.to_string_lossy().to_string());
+    InstallUpdateResult {
+        ok: true,
+        opened_browser: None,
+        error: None,
+    }
+}
+
+#[tauri::command]
+fn cad_confirm_close(app: AppHandle) {
+    ALLOW_CLOSE.store(true, Ordering::SeqCst);
+    app.exit(0);
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if !ALLOW_CLOSE.load(Ordering::SeqCst) {
+                    api.prevent_close();
+                    let _ = window.emit("cad:request-close", ());
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            cad_get_default_projects_dir,
+            cad_pick_directory,
+            cad_create_project_folder,
+            cad_open_project_folder,
+            cad_save_project_to_folder,
+            cad_export_gerbers_to_folder,
+            cad_export_project_pdf,
+            cad_get_recent_projects,
+            cad_remove_recent_project,
+            cad_show_item_in_folder,
+            cad_open_external,
+            cad_check_for_updates,
+            cad_download_and_install_update,
+            cad_confirm_close,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running VolCAD");
+}

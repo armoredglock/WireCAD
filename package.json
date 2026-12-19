@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "tauri": "tauri",
+    "package:tauri": "tauri build --target x86_64-pc-windows-gnu --no-bundle",
     "desktop": "npm run build && electron .",
     "package:win": "npm run build && electron-builder --win --publish never",
     "package:linux": "npm run build && electron-builder --linux --publish never",
@@ -106,12 +108,14 @@
     }
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "avr8js": "^0.21.1",
     "lucide-react": "^1.90.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

@@ -1,8 +1,13 @@
 [package]
-name = "circuitforge"
-version = "0.1.0"
-description = "Cross-platform PCB design & circuit/microcontroller simulator"
+name = "volcad"
+version = "2.0.2"
+description = "Cross-platform PCB design, schematic capture, and multi-MCU circuit simulator"
+authors = ["Sagnik Datta"]
 edition = "2021"
+
+[lib]
+name = "volcad_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -11,3 +16,12 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+rfd = "0.15"
+ureq = { version = "2", features = ["json"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

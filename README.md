@@ -3,7 +3,7 @@
   <h1>VolCAD</h1>
   <p>
     <strong>Schematic Capture · Multi-MCU Simulation · Drone &amp; Robotics · Dual-Layer PCB Studio</strong><br/>
-    100% free, offline desktop EDA &amp; circuit simulator for Windows, macOS, and Linux — built by <a href="https://github.com/armoredglock">Sagnik Datta</a>.
+    100% free, offline desktop EDA &amp; circuit simulator powered by a lightweight Rust (Tauri v2) native shell — built by <a href="https://github.com/armoredglock">Sagnik Datta</a>.
   </p>
   <p>
     <a href="https://github.com/armoredglock/VolCAD/releases/latest">
@@ -98,6 +98,6 @@ VolCAD checks `armoredglock/VolCAD` on startup (and via **Settings → GitHub Up
 ```bash
 npm install
 npm test
-npm run desktop        # Run Electron app in development
-npm run package:win    # Build Windows installer (also package:mac / package:linux)
+npm run tauri dev      # Run lightweight Rust/Tauri app in development
+npm run package:tauri  # Build native Rust binary (~4 MB)
 ```
