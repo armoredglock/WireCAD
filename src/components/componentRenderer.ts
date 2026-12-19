@@ -73,14 +73,24 @@ export function drawRealisticComponent(
     ctx.translate(cx, cy);
     if (isVert) ctx.rotate(Math.PI / 2);
 
-    // Ceramic beige body
-    ctx.fillStyle = '#e7d2aa';
-    ctx.strokeStyle = '#9a7b4f';
+    // Ceramic beige body with 3D cylindrical shading
+    const rGrad = ctx.createLinearGradient(0, -8, 0, 8);
+    rGrad.addColorStop(0, '#f3e5c8');
+    rGrad.addColorStop(0.32, '#e7d2aa');
+    rGrad.addColorStop(0.8, '#cbb082');
+    rGrad.addColorStop(1, '#a98a5a');
+    ctx.fillStyle = rGrad;
+    ctx.strokeStyle = '#85673c';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(-22, -8, 44, 16, 5);
     ctx.fill();
     ctx.stroke();
+
+    // Metallic lead end-caps
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-23.5, -4, 2.5, 8);
+    ctx.fillRect(21, -4, 2.5, 8);
 
     // 4-band color code
     ctx.fillStyle = b1;
@@ -91,6 +101,10 @@ export function drawRealisticComponent(
     ctx.fillRect(2, -7.5, 4, 15);
     ctx.fillStyle = '#d4a843'; // Gold tolerance band
     ctx.fillRect(12, -7.5, 3.5, 15);
+
+    // Subtle cylindrical gloss streak
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.fillRect(-19, -5.5, 38, 2);
     ctx.restore();
 
     ctx.fillStyle = labelCol;

@@ -40,9 +40,12 @@ export type BoardTemplateKey =
   | 'arduino_leonardo'
   | 'arduino_pro_mini'
   | 'arduino_due'
+  | 'arduino_nano_esp32'
+  | 'arduino_mkr_wifi1010'
   | 'esp32_devkit'
   | 'esp32_s3'
   | 'esp32_c3'
+  | 'seeed_xiao_esp32c3'
   | 'esp32_cam'
   | 'esp8266_nodemcu'
   | 'rpi_pico'
@@ -54,6 +57,7 @@ export type BoardTemplateKey =
   | 'stm32_bluepill'
   | 'stm32_blackpill'
   | 'stm32_nucleo'
+  | 'flight_controller_f4'
   | 'bbc_microbit'
   | 'attiny85'
   | 'blank';
@@ -78,9 +82,12 @@ const BOARD_OPTIONS: BoardOption[] = [
   { key: 'arduino_leonardo', name: 'Arduino Leonardo', mcu: 'ATmega32U4 · USB', voltage: '5V', defaultProjectName: 'Leonardo_v1' },
   { key: 'arduino_pro_mini', name: 'Arduino Pro Mini', mcu: 'ATmega328P · Compact', voltage: '5V', defaultProjectName: 'Pro_Mini_v1' },
   { key: 'arduino_due', name: 'Arduino Due', mcu: 'AT91SAM3X8E Cortex-M3 · 84 MHz', voltage: '3.3V', defaultProjectName: 'Arduino_Due_v1' },
+  { key: 'arduino_nano_esp32', name: 'Arduino Nano ESP32', mcu: 'ESP32-S3 · USB-C · WiFi/BLE', voltage: '3.3V', defaultProjectName: 'Nano_ESP32_v1' },
+  { key: 'arduino_mkr_wifi1010', name: 'Arduino MKR WiFi 1010', mcu: 'SAMD21 + u-blox NINA · LiPo', voltage: '3.3V', defaultProjectName: 'MKR_WiFi_v1' },
   { key: 'esp32_devkit', name: 'ESP32 DevKit v1', mcu: 'ESP32-WROOM · 240 MHz', voltage: '3.3V', defaultProjectName: 'ESP32_Node_v1' },
   { key: 'esp32_s3', name: 'ESP32-S3 DevKitC', mcu: 'Dual-Core · Dual USB-C', voltage: '3.3V', defaultProjectName: 'ESP32_S3_v1' },
   { key: 'esp32_c3', name: 'ESP32-C3 SuperMini', mcu: 'RISC-V · 160 MHz', voltage: '3.3V', defaultProjectName: 'ESP32_C3_v1' },
+  { key: 'seeed_xiao_esp32c3', name: 'Seeed XIAO ESP32-C3', mcu: 'Thumb-Sized RISC-V · WiFi/BLE', voltage: '3.3V', defaultProjectName: 'XIAO_C3_v1' },
   { key: 'esp32_cam', name: 'ESP32-CAM (OV2640)', mcu: 'ESP32 + Camera + SD', voltage: '3.3V', defaultProjectName: 'ESP32_CAM_v1' },
   { key: 'esp8266_nodemcu', name: 'ESP8266 NodeMCU', mcu: 'ESP-12E · 80 MHz', voltage: '3.3V', defaultProjectName: 'ESP8266_WiFi_v1' },
   { key: 'rpi_pico', name: 'Raspberry Pi Pico', mcu: 'RP2040 · 133 MHz', voltage: '3.3V', defaultProjectName: 'Pico_RP2040_v1' },
@@ -92,6 +99,7 @@ const BOARD_OPTIONS: BoardOption[] = [
   { key: 'stm32_bluepill', name: 'STM32F103 Blue Pill', mcu: 'Cortex-M3 · 72 MHz', voltage: '3.3V', defaultProjectName: 'STM32_BluePill_v1' },
   { key: 'stm32_blackpill', name: 'STM32F411 Black Pill', mcu: 'Cortex-M4 · USB-C', voltage: '3.3V', defaultProjectName: 'STM32_BlackPill_v1' },
   { key: 'stm32_nucleo', name: 'STM32 Nucleo-64', mcu: 'STM32F4xx + ST-LINK · Arduino Headers', voltage: '3.3V', defaultProjectName: 'STM32_Nucleo64_v1' },
+  { key: 'flight_controller_f4', name: 'F405 Drone Flight Controller', mcu: 'STM32F405 · 168 MHz · 30.5×30.5', voltage: '3.3V', defaultProjectName: 'Drone_FC_v1' },
   { key: 'bbc_microbit', name: 'BBC micro:bit v2', mcu: 'nRF52833 · 5x5 LED Matrix', voltage: '3.3V', defaultProjectName: 'MicroBit_v1' },
   { key: 'attiny85', name: 'ATtiny85', mcu: '8-Pin AVR · 8 MHz', voltage: '5V', defaultProjectName: 'ATtiny85_Mini_v1' },
   { key: 'blank', name: 'No Board (Blank Workspace)', mcu: 'Add boards later via +', voltage: 'Custom', defaultProjectName: 'Custom_Board_v1' },
@@ -679,19 +687,24 @@ export const StartPage: React.FC<StartPageProps> = ({
           </section>
         </div>
 
-        {/* Right Column: Recent Projects + Walkthroughs */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
-          <section className="adobe-home-section" style={{ flex: 1, minHeight: 220, display: 'flex', flexDirection: 'column' }}>
+        {/* Right Column: Recent Projects + Quick Start + Workbench Capabilities */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minHeight: 0 }}>
+          <section className="adobe-home-section" style={{ flex: recent.length > 0 ? 1 : '0 0 auto', minHeight: 120, display: 'flex', flexDirection: 'column' }}>
             <div className="adobe-section-header">
               <span>Recent Projects</span>
+              {recent.length > 0 && (
+                <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontWeight: 400 }}>
+                  {recent.length} saved
+                </span>
+              )}
             </div>
 
             {recent.length === 0 ? (
-              <div className="start-empty">
-                No recent projects yet. Create a new project on the left or open an existing folder.
+              <div className="start-empty" style={{ padding: '18px 14px' }}>
+                No recent projects yet. Create a new project on the left, open a folder, or launch a starter below.
               </div>
             ) : (
-              <div className="start-recent-list" style={{ flex: 1, maxHeight: 'none' }}>
+              <div className="start-recent-list" style={{ flex: 1, maxHeight: 240 }}>
                 {recent.map((entry) => (
                   <div
                     key={entry.folderPath}
@@ -720,7 +733,7 @@ export const StartPage: React.FC<StartPageProps> = ({
           </section>
 
           <section className="adobe-home-section" style={{ gap: 10 }}>
-            <div className="adobe-section-header" style={{ marginBottom: 8 }}>
+            <div className="adobe-section-header" style={{ marginBottom: 6 }}>
               <span>Quick Start Circuits</span>
               <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontWeight: 400 }}>
                 1-Click Launch
@@ -729,8 +742,10 @@ export const StartPage: React.FC<StartPageProps> = ({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
               {[
                 { key: 'arduino_uno' as BoardTemplateKey, title: 'Arduino Uno R3', sub: 'ATmega328P · Blink + Button' },
+                { key: 'arduino_uno_r4_wifi' as BoardTemplateKey, title: 'Arduino UNO R4 WiFi', sub: 'RA4M1 + ESP32-S3 · 12×8 Matrix' },
                 { key: 'esp32_devkit' as BoardTemplateKey, title: 'ESP32 DevKit v1', sub: 'Wi-Fi MCU · GPIO2 Demo' },
                 { key: 'rpi_pico' as BoardTemplateKey, title: 'Raspberry Pi Pico', sub: 'RP2040 · GP25 Blink' },
+                { key: 'stm32_nucleo' as BoardTemplateKey, title: 'STM32 Nucleo-64', sub: 'STM32F4 · ST-LINK Headers' },
                 { key: 'blank' as BoardTemplateKey, title: 'Blank Schematic', sub: 'Empty Grid & PCB Canvas' },
               ].map((tpl) => (
                 <button
@@ -764,6 +779,40 @@ export const StartPage: React.FC<StartPageProps> = ({
                     {tpl.sub}
                   </span>
                 </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="adobe-home-section" style={{ gap: 8 }}>
+            <div className="adobe-section-header" style={{ marginBottom: 4 }}>
+              <span>Workbench Capabilities</span>
+              <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontFamily: 'var(--mono)' }}>
+                100% Offline
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+              {[
+                { label: 'Simulation & Debug', val: 'MNA + avr8js · Step · Plotter' },
+                { label: 'Drone & Robotics', val: 'F405 FC · PDB · 30A ESC · BLDC' },
+                { label: 'PCB & 3D Studio', val: 'F.Cu/B.Cu · DRC · 3D Isometric' },
+                { label: 'Pro Exports', val: 'Gerber · PDF · SVG · SPICE · KiCad' },
+              ].map((cap) => (
+                <div
+                  key={cap.label}
+                  style={{
+                    padding: '7px 10px',
+                    borderRadius: 4,
+                    background: 'var(--bg-dock)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)' }}>
+                    {cap.label}
+                  </div>
+                  <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)', marginTop: 1 }}>
+                    {cap.val}
+                  </div>
+                </div>
               ))}
             </div>
           </section>

@@ -32,6 +32,7 @@ Most hardware workflows split you across three tools — a browser simulator for
 
 ### Schematic & Drafting
 - **Drop-In Tinkercad Compatibility** — Paste `setup()` / `loop()` sketches using `LED_BUILTIN`, `digitalWrite()`, `analogWrite()`, `tone()`, `INPUT_PULLUP`, `#define`, and `A0`–`A5` across Arduino, ESP32, Pico, STM32, and ATtiny85 without rewriting pin mappings.
+- **Realistic Hardware Rendering** — Shaded 3D-cylindrical resistors, metallic leads, gold annular mounting holes, female header socket arrays, Pin-1 IC notches, and authentic silkscreens across 30+ MCU/flight boards and 115+ parts.
 - **IEEE Schematic Sheet & Realistic View** — Toggle between realistic board artwork and a classic IEEE title-block schematic sheet.
 - **Named Net Labels (Wireless Bus Tags)** — Drop matching `Net Label` tags (`SDA`, `SCL`, `TX1`, `5V_BUS`) anywhere on the canvas to connect distant pins electrically without crossing wires.
 - **Breadboard Auto-Layout** — Automatically place passives, LEDs, switches, and timers cleanly on top of `830`, `400`, or `170`-point breadboards.

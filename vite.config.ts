@@ -7,5 +7,17 @@ export default defineConfig({
   plugins: [react()],
   build: {
     sourcemap: false,
+    chunkSizeWarningLimit: 900,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom)/ },
+            { name: 'vendor-avr', test: /node_modules[\\/]avr8js/ },
+            { name: 'vendor-icons', test: /node_modules[\\/]lucide-react/ },
+          ],
+        },
+      },
+    },
   },
 })

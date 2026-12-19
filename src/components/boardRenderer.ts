@@ -1,13 +1,16 @@
 import type { ComponentKind } from '../types/eda';
 
 function drawMountingHole(ctx: CanvasRenderingContext2D, x: number, y: number) {
-  ctx.fillStyle = '#d4a843';
+  ctx.fillStyle = '#eab308';
   ctx.beginPath();
-  ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+  ctx.arc(x, y, 5.8, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#f9fafb';
+  ctx.strokeStyle = '#a16207';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  ctx.fillStyle = '#0f172a';
   ctx.beginPath();
-  ctx.arc(x, y, 2.8, 0, Math.PI * 2);
+  ctx.arc(x, y, 2.9, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -50,10 +53,17 @@ export function drawMcuBoardDiagram(
     drawMountingHole(ctx, px + 22, py + ph - 18);
     drawMountingHole(ctx, px + pw - 22, py + ph - 22);
 
-    // Black female header strips (top & bottom)
+    // Black female header strips (top & bottom) with socket pin holes
     ctx.fillStyle = '#18181b';
     ctx.fillRect(px + 38, py + 6, pw - 74, 16);
     ctx.fillRect(px + 62, py + ph - 22, pw - 96, 16);
+    ctx.fillStyle = '#09090b';
+    for (let hx = px + 44; hx < px + pw - 40; hx += 10) {
+      ctx.fillRect(hx, py + 11, 4, 5);
+    }
+    for (let hx = px + 68; hx < px + pw - 38; hx += 10) {
+      ctx.fillRect(hx, py + ph - 17, 4, 5);
+    }
 
     // USB-B Silver Connector or Micro-USB for Leonardo
     ctx.fillStyle = '#cbd5e1';
@@ -108,6 +118,11 @@ export function drawMcuBoardDiagram(
       ctx.fillRect(cx - 24, cy + 23, 102, 28);
       ctx.strokeStyle = '#52525b';
       ctx.strokeRect(cx - 24, cy + 23, 102, 28);
+      // Pin-1 orientation notch & dot
+      ctx.fillStyle = '#3f3f46';
+      ctx.beginPath();
+      ctx.arc(cx - 24, cy + 37, 4, -Math.PI / 2, Math.PI / 2);
+      ctx.fill();
     }
 
     // 16MHz Crystal & ICSP 2x3 header + TX/RX/ON LEDs
@@ -173,10 +188,17 @@ export function drawMcuBoardDiagram(
     drawMountingHole(ctx, px + 22, py + ph - 18);
     drawMountingHole(ctx, px + pw - 22, py + ph - 22);
 
-    // Black female header strips (top & bottom)
+    // Black female header strips (top & bottom) with socket pin holes
     ctx.fillStyle = '#18181b';
     ctx.fillRect(px + 38, py + 6, pw - 74, 16);
     ctx.fillRect(px + 62, py + ph - 22, pw - 96, 16);
+    ctx.fillStyle = '#09090b';
+    for (let hx = px + 44; hx < px + pw - 40; hx += 10) {
+      ctx.fillRect(hx, py + 11, 4, 5);
+    }
+    for (let hx = px + 68; hx < px + pw - 38; hx += 10) {
+      ctx.fillRect(hx, py + ph - 17, 4, 5);
+    }
 
     // USB-C Silver Receptacle (sleek rounded)
     ctx.fillStyle = '#e2e8f0';
