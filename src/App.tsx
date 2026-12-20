@@ -523,11 +523,12 @@ export function App() {
   const [meterProbeB, setMeterProbeB] = useState('');
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [pdfTitle, setPdfTitle] = useState('');
+  const [pdfAuthor, setPdfAuthor] = useState(() => localStorage.getItem('wirecad_author_name') || '');
   const [pdfIncludeSch, setPdfIncludeSch] = useState(true);
   const [pdfIncludeIeeeSch, setPdfIncludeIeeeSch] = useState(false);
   const [pdfIncludePcb, setPdfIncludePcb] = useState(true);
   const [pdfIncludeCode, setPdfIncludeCode] = useState(true);
-  const schCaptureRef = useRef<((opts?: { style?: 'realistic' | 'ieee'; forceLight?: boolean }) => string) | null>(null);
+  const schCaptureRef = useRef<((opts?: { style?: 'realistic' | 'ieee'; forceLight?: boolean; authorName?: string }) => string) | null>(null);
   const pcbCaptureRef = useRef<(() => string) | null>(null);
   const [schViewport, setSchViewport] = useState({ panX: 64, panY: 44, zoom: 1, canvasW: 900, canvasH: 600 });
   const [pcbViewport, setPcbViewport] = useState({ panX: 80, panY: 50, zoom: 1.15, canvasW: 900, canvasH: 600 });
@@ -2133,6 +2134,7 @@ export function App() {
 
   const handleExportProjectPdf = async (opts?: {
     title?: string;
+    author?: string;
     includeSch?: boolean;
     includeIeeeSch?: boolean;
     includePcb?: boolean;
@@ -2147,17 +2149,21 @@ export function App() {
         .replace(/"/g, '&quot;');
 
     const titleText = (opts?.title ?? project.name).trim() || project.name;
+    const authorText = (opts?.author ?? pdfAuthor).trim();
     const incSch = opts?.includeSch ?? true;
     const incIeeeSch = opts?.includeIeeeSch ?? false;
     const incPcb = opts?.includePcb ?? false;
     const incCode = opts?.includeCode ?? true;
 
     const schDataUrl = incSch ? schCaptureRef.current?.({ style: 'realistic', forceLight: true }) || '' : '';
-    const ieeeDataUrl = incIeeeSch ? schCaptureRef.current?.({ style: 'ieee', forceLight: true }) || '' : '';
+    const ieeeDataUrl = incIeeeSch
+      ? schCaptureRef.current?.({ style: 'ieee', forceLight: true, authorName: authorText }) || ''
+      : '';
     const pcbDataUrl = incPcb ? pcbCaptureRef.current?.() || '' : '';
     const fwFiles = getProjectFirmwareFiles(project);
     const activeSheetName =
       (project.sheets?.find((s) => s.id === project.activeSheetId)?.name ?? project.sheets?.[0]?.name) || 'main';
+    let secNum = 0;
 
     const codeSections = incCode
       ? fwFiles
@@ -2180,7 +2186,7 @@ export function App() {
 <meta charset="utf-8" />
 <title>${esc(titleText)} - WireCAD Engineering Document</title>
 <style>
-  @page { size: A4; margin: 16mm; }
+  @page { size: A4; margin: 12mm; }
   * { box-sizing: border-box; color: #000000; }
   body {
     font-family: "Segoe UI", Arial, Helvetica, sans-serif;
@@ -2193,31 +2199,31 @@ export function App() {
   }
   .title-block {
     border: 1.5px solid #000000;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
     width: 100%;
     border-collapse: collapse;
   }
   .title-block td {
     border: 1px solid #000000;
-    padding: 6px 10px;
+    padding: 5px 9px;
     vertical-align: top;
   }
   .doc-title {
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 700;
     letter-spacing: 0.01em;
     color: #000000;
     margin: 0 0 2px;
   }
   .doc-sub {
-    font-size: 10px;
+    font-size: 9.5px;
     color: #000000;
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
   .lbl {
     display: block;
-    font-size: 9px;
+    font-size: 8.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -2226,8 +2232,13 @@ export function App() {
   }
   .val {
     font-family: Consolas, "Courier New", monospace;
-    font-size: 11px;
+    font-size: 10.5px;
     color: #000000;
+  }
+  .section-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 12px;
   }
   .section-title {
     font-size: 11px;
@@ -2237,19 +2248,21 @@ export function App() {
     color: #000000;
     border-bottom: 1.5px solid #000000;
     padding-bottom: 3px;
-    margin: 16px 0 8px;
+    margin: 10px 0 7px;
+    break-after: avoid;
+    page-break-after: avoid;
   }
   .drawing-frame {
     border: 1px solid #000000;
-    padding: 8px;
+    padding: 6px;
     background: #ffffff;
     text-align: center;
-    margin-bottom: 14px;
+    break-inside: avoid;
     page-break-inside: avoid;
   }
   .drawing-frame img {
     max-width: 100%;
-    max-height: 440px;
+    max-height: 360px;
     object-fit: contain;
     display: block;
     margin: 0 auto;
@@ -2259,14 +2272,15 @@ export function App() {
     margin-top: 6px;
     padding-top: 4px;
     font-family: Consolas, "Courier New", monospace;
-    font-size: 9.5px;
+    font-size: 9px;
     color: #000000;
     display: flex;
     justify-content: space-between;
   }
   .code-block {
     border: 1px solid #000000;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
+    break-inside: avoid;
     page-break-inside: avoid;
   }
   .code-head {
@@ -2314,50 +2328,56 @@ export function App() {
       </td>
     </tr>
     <tr>
-      <td style="width:40%;">
+      <td style="width:35%;">
         <span class="lbl">Target Board</span>
         <span class="val">${esc(boardLabel)}</span>
       </td>
-      <td style="width:25%;">
-        <span class="lbl">Active Sheet</span>
-        <span class="val">${esc(activeSheetName)}</span>
+      <td style="width:30%;">
+        <span class="lbl">Author / Designed By</span>
+        <span class="val">${esc(authorText || '—')}</span>
       </td>
       <td style="width:35%;">
-        <span class="lbl">Design Summary</span>
+        <span class="lbl">Design Summary (${esc(activeSheetName)})</span>
         <span class="val">${project.components.length} Parts · ${project.wires.length} Wires</span>
       </td>
     </tr>
   </table>
   ${
     incSch
-      ? `<div class="section-title">1. Schematic Diagram (${esc(activeSheetName)}.sch)</div>
-  <div class="drawing-frame">
-    ${schDataUrl ? `<img src="${schDataUrl}" alt="Schematic Diagram" />` : `<div style="padding:28px;font-size:11px;">No schematic content to render.</div>`}
-    <div class="drawing-caption"><span>DWG: ${esc(titleText)} — SCHEMATIC</span><span>SHEET: ${esc(activeSheetName)}</span></div>
+      ? `<div class="section-block">
+    <div class="section-title">${++secNum}. Schematic Diagram (${esc(activeSheetName)}.sch)</div>
+    <div class="drawing-frame">
+      ${schDataUrl ? `<img src="${schDataUrl}" alt="Schematic Diagram" />` : `<div style="padding:28px;font-size:11px;">No schematic content to render.</div>`}
+      <div class="drawing-caption"><span>DWG: ${esc(titleText)} — SCHEMATIC</span><span>${authorText ? `AUTHOR: ${esc(authorText)} · ` : ''}SHEET: ${esc(activeSheetName)}</span></div>
+    </div>
   </div>`
       : ''
   }
   ${
     incIeeeSch
-      ? `<div class="section-title">${incSch ? '2' : '1'}. IEEE / ANSI Standard Schematic (${esc(activeSheetName)}.sch)</div>
-  <div class="drawing-frame">
-    ${ieeeDataUrl ? `<img src="${ieeeDataUrl}" alt="IEEE Standard Schematic" />` : `<div style="padding:28px;font-size:11px;">No IEEE schematic content to render.</div>`}
-    <div class="drawing-caption"><span>DWG: ${esc(titleText)} — IEEE/ANSI STD</span><span>SHEET: ${esc(activeSheetName)}</span></div>
+      ? `<div class="section-block">
+    <div class="section-title">${++secNum}. IEEE / ANSI Standard Schematic (${esc(activeSheetName)}.sch)</div>
+    <div class="drawing-frame">
+      ${ieeeDataUrl ? `<img src="${ieeeDataUrl}" alt="IEEE Standard Schematic" />` : `<div style="padding:28px;font-size:11px;">No IEEE schematic content to render.</div>`}
+      <div class="drawing-caption"><span>DWG: ${esc(titleText)} — IEEE/ANSI STD</span><span>${authorText ? `AUTHOR: ${esc(authorText)} · ` : ''}SHEET: ${esc(activeSheetName)}</span></div>
+    </div>
   </div>`
       : ''
   }
   ${
     incPcb
-      ? `<div class="section-title">PCB Layout (${esc(activeSheetName)}.pcb)</div>
-  <div class="drawing-frame">
-    ${pcbDataUrl ? `<img src="${pcbDataUrl}" alt="PCB Layout" />` : `<div style="padding:28px;font-size:11px;">No PCB layout content to render.</div>`}
-    <div class="drawing-caption"><span>DWG: ${esc(titleText)} — 2-LAYER PCB</span><span>${project.pcb.board.widthMm} x ${project.pcb.board.heightMm} mm</span></div>
+      ? `<div class="section-block">
+    <div class="section-title">${++secNum}. PCB Layout (${esc(activeSheetName)}.pcb)</div>
+    <div class="drawing-frame">
+      ${pcbDataUrl ? `<img src="${pcbDataUrl}" alt="PCB Layout" />` : `<div style="padding:28px;font-size:11px;">No PCB layout content to render.</div>`}
+      <div class="drawing-caption"><span>DWG: ${esc(titleText)} — 2-LAYER PCB</span><span>${project.pcb.board.widthMm} x ${project.pcb.board.heightMm} mm</span></div>
+    </div>
   </div>`
       : ''
   }
   ${
     incCode
-      ? `<div class="section-title">Firmware Source Listings (${fwFiles.length} ${fwFiles.length === 1 ? 'File' : 'Files'})</div>
+      ? `<div class="section-title">${++secNum}. Firmware Source Listings (${fwFiles.length} ${fwFiles.length === 1 ? 'File' : 'Files'})</div>
   ${codeSections}`
       : ''
   }
@@ -5033,6 +5053,7 @@ export function App() {
                   captureRef={schCaptureRef}
                   onViewportChange={setSchViewport}
                   schematicStyle={schematicStyle}
+                  authorName={pdfAuthor}
                   projectName={project.name}
                   sheetName={activeSheet.name}
                 />
@@ -8213,15 +8234,29 @@ export function App() {
                 <div style={{ fontWeight: 700, fontSize: 'calc(13px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
                   Export Project as PDF
                 </div>
-                <label style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  Project Name (PDF Title)
-                  <input
-                    className="cad-input"
-                    value={pdfTitle}
-                    onChange={(e) => setPdfTitle(e.target.value)}
-                    placeholder={project.name}
-                  />
-                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <label style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    Project Name (PDF Title)
+                    <input
+                      className="cad-input"
+                      value={pdfTitle}
+                      onChange={(e) => setPdfTitle(e.target.value)}
+                      placeholder={project.name}
+                    />
+                  </label>
+                  <label style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    Author / Designed By
+                    <input
+                      className="cad-input"
+                      value={pdfAuthor}
+                      onChange={(e) => {
+                        setPdfAuthor(e.target.value);
+                        localStorage.setItem('wirecad_author_name', e.target.value);
+                      }}
+                      placeholder="e.g. Sagnik Datta"
+                    />
+                  </label>
+                </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)' }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <input type="checkbox" checked={pdfIncludeSch} onChange={(e) => setPdfIncludeSch(e.target.checked)} />
@@ -8247,6 +8282,7 @@ export function App() {
                     setExportModalOpen(false);
                     await handleExportProjectPdf({
                       title: pdfTitle,
+                      author: pdfAuthor,
                       includeSch: pdfIncludeSch,
                       includeIeeeSch: pdfIncludeIeeeSch,
                       includePcb: pdfIncludePcb,

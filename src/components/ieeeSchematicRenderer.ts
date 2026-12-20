@@ -9,7 +9,8 @@ export function drawIeeeSheetFrame(
   minXGrid: number,
   minYGrid: number,
   maxXGrid: number,
-  maxYGrid: number
+  maxYGrid: number,
+  authorName?: string
 ): void {
   const x0 = minXGrid * gridPx;
   const y0 = minYGrid * gridPx;
@@ -82,8 +83,9 @@ export function drawIeeeSheetFrame(
   ctx.fillText('WireCAD Engineering Schematic', x0 + margin + 10, y0 + h - margin - 8);
 
   // Bottom-right Title Block (Tinkercad / ANSI style)
-  const tbW = 280;
-  const tbH = 54;
+  const cleanAuthor = authorName?.trim() || '';
+  const tbW = 290;
+  const tbH = cleanAuthor ? 72 : 54;
   const tbx = x0 + w - margin - tbW;
   const tby = y0 + h - margin - tbH;
   ctx.fillStyle = isDark ? '#17181c' : '#f8fafc';
@@ -92,21 +94,38 @@ export function drawIeeeSheetFrame(
   ctx.lineWidth = 1;
   ctx.strokeRect(tbx, tby, tbW, tbH);
   ctx.beginPath();
-  ctx.moveTo(tbx, tby + 27);
-  ctx.lineTo(tbx + tbW, tby + 27);
-  ctx.moveTo(tbx + 175, tby + 27);
-  ctx.lineTo(tbx + 175, tby + tbH);
+  if (cleanAuthor) {
+    ctx.moveTo(tbx, tby + 24);
+    ctx.lineTo(tbx + tbW, tby + 24);
+    ctx.moveTo(tbx, tby + 48);
+    ctx.lineTo(tbx + tbW, tby + 48);
+    ctx.moveTo(tbx + 175, tby + 48);
+    ctx.lineTo(tbx + 175, tby + tbH);
+  } else {
+    ctx.moveTo(tbx, tby + 27);
+    ctx.lineTo(tbx + tbW, tby + 27);
+    ctx.moveTo(tbx + 175, tby + 27);
+    ctx.lineTo(tbx + 175, tby + tbH);
+  }
   ctx.stroke();
 
   ctx.fillStyle = textCol;
   ctx.font = '600 10.5px "JetBrains Mono", Consolas, monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`Title: ${projectName}`, tbx + 8, tby + 13.5);
   const dateStr = new Date().toLocaleDateString();
-  ctx.font = '500 10px "JetBrains Mono", Consolas, monospace';
-  ctx.fillText(`Date: ${dateStr}`, tbx + 8, tby + 40.5);
-  ctx.fillText(`Sheet: ${sheetName}`, tbx + 183, tby + 40.5);
+  if (cleanAuthor) {
+    ctx.fillText(`Title: ${projectName}`, tbx + 8, tby + 12);
+    ctx.font = '500 10px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText(`Author: ${cleanAuthor}`, tbx + 8, tby + 36);
+    ctx.fillText(`Date: ${dateStr}`, tbx + 8, tby + 60);
+    ctx.fillText(`Sheet: ${sheetName}`, tbx + 183, tby + 60);
+  } else {
+    ctx.fillText(`Title: ${projectName}`, tbx + 8, tby + 13.5);
+    ctx.font = '500 10px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText(`Date: ${dateStr}`, tbx + 8, tby + 40.5);
+    ctx.fillText(`Sheet: ${sheetName}`, tbx + 183, tby + 40.5);
+  }
 
   ctx.restore();
 }

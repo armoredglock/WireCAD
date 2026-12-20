@@ -79,11 +79,12 @@ interface SchematicCanvasProps {
   board?: { widthMm: number; heightMm: number };
   onPinProbe?: (label: string, voltage: number | undefined, netName?: string) => void;
   onOpenProperties?: () => void;
-  captureRef?: React.MutableRefObject<((opts?: { style?: 'realistic' | 'ieee'; forceLight?: boolean }) => string) | null>;
+  captureRef?: React.MutableRefObject<((opts?: { style?: 'realistic' | 'ieee'; forceLight?: boolean; authorName?: string }) => string) | null>;
   onViewportChange?: (vp: { panX: number; panY: number; zoom: number; canvasW: number; canvasH: number }) => void;
   schematicStyle?: 'realistic' | 'ieee';
   projectName?: string;
   sheetName?: string;
+  authorName?: string;
 }
 
 const LED_COLORS: Record<string, string> = {
@@ -151,6 +152,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   schematicStyle = 'realistic',
   projectName = 'WireCAD Project',
   sheetName = 'main',
+  authorName = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -324,10 +326,12 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     viewZoom: number,
     interactive: boolean,
     styleOverride?: 'realistic' | 'ieee',
-    lightOverride?: boolean
+    lightOverride?: boolean,
+    authorOverride?: string
   ) => {
     const activeStyle = styleOverride ?? schematicStyle;
     const isDark = lightOverride ? false : theme === 'dark';
+    const activeAuthor = authorOverride ?? authorName;
     ctx.fillStyle = isDark ? '#15181e' : '#fcfcfc';
     ctx.fillRect(0, 0, w, h);
 
@@ -438,7 +442,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         maxX = Math.max(maxX, c.x + sz.width + 6);
         maxY = Math.max(maxY, c.y + sz.height + 6);
       }
-      drawIeeeSheetFrame(ctx, GRID_PX, projectName, sheetName, isDark, minX, minY, maxX, maxY);
+      drawIeeeSheetFrame(ctx, GRID_PX, projectName, sheetName, isDark, minX, minY, maxX, maxY, activeAuthor);
     }
 
     for (const wire of wires) {
@@ -1727,7 +1731,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     }
 
     if (captureRef) {
-      captureRef.current = (opts?: { style?: 'realistic' | 'ieee'; forceLight?: boolean }) => {
+      captureRef.current = (opts?: { style?: 'realistic' | 'ieee'; forceLight?: boolean; authorName?: string }) => {
         let minX = Infinity;
         let minY = Infinity;
         let maxX = -Infinity;
@@ -1767,7 +1771,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         const fitZoom = Math.min(outW / worldW, outH / worldH);
         const fitPanX = (outW - worldW * fitZoom) / 2 - (minX - pad) * GRID_PX * fitZoom;
         const fitPanY = (outH - worldH * fitZoom) / 2 - (minY - pad) * GRID_PX * fitZoom;
-        renderScene(offCtx, outW, outH, { x: fitPanX, y: fitPanY }, fitZoom, false, opts?.style, opts?.forceLight);
+        renderScene(offCtx, outW, outH, { x: fitPanX, y: fitPanY }, fitZoom, false, opts?.style, opts?.forceLight, opts?.authorName);
         return off.toDataURL('image/png');
       };
     }
