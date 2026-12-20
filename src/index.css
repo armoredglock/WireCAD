@@ -3,15 +3,15 @@
   accent-color: #0066b8;
   --ui-radius: 2px;
   --ui-density: 1;
-  --bg-canvas: #f5f5f7;
-  --bg-dock: #f0f0f3;
+  --bg-canvas: #f3f4f6;
+  --bg-dock: #ebebef;
   --bg-header: #ffffff;
-  --bg-toolbar: #f6f6f8;
-  --bg-hover: #e7e7ec;
-  --bg-active: #e2eef9;
+  --bg-toolbar: #f7f7f9;
+  --bg-hover: #e5e7ec;
+  --bg-active: #dcebfb;
   --bg-input: #ffffff;
-  --border: #d4d4dc;
-  --border-subtle: #e6e6ec;
+  --border: #d0d3dc;
+  --border-subtle: #e4e6ec;
   --text: #2c2f36;
   --text-bright: #111317;
   --text-dim: #636874;
@@ -28,18 +28,18 @@
 [data-theme='dark'] {
   color-scheme: dark;
   accent-color: #0078d4;
-  --bg-canvas: #141416;
-  --bg-dock: #18181b;
-  --bg-header: #1e1e22;
-  --bg-toolbar: #222226;
-  --bg-hover: #2c2c32;
-  --bg-active: #1f334a;
-  --bg-input: #141417;
-  --border: #2e2e35;
-  --border-subtle: #25252b;
-  --text: #cccccc;
-  --text-bright: #f0f0f2;
-  --text-dim: #85858e;
+  --bg-canvas: #101114;
+  --bg-dock: #15161a;
+  --bg-header: #1a1b20;
+  --bg-toolbar: #1f2026;
+  --bg-hover: #282a32;
+  --bg-active: #1c3148;
+  --bg-input: #111216;
+  --border: #2c2e37;
+  --border-subtle: #22242c;
+  --text: #ced1d9;
+  --text-bright: #f2f4f8;
+  --text-dim: #848894;
   --accent: #0078d4;
   --accent-hover: #1a86d8;
   --text-active: #ffffff;
@@ -208,12 +208,12 @@ textarea:focus-visible {
 
 /* Menu Bar */
 .cad-menubar {
-  height: 26px;
+  height: 28px;
   background: var(--bg-header);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
-  padding: 0 6px;
+  padding: 0 8px;
   gap: 2px;
 }
 
@@ -336,6 +336,7 @@ textarea:focus-visible {
 
 .cad-tbtn:hover:not(:disabled) {
   background: var(--bg-hover);
+  border-color: var(--border);
   color: var(--text-bright);
 }
 
@@ -411,18 +412,18 @@ textarea:focus-visible {
   background: var(--bg-input);
   border: 1px solid var(--border);
   color: var(--text-bright);
-  border-radius: 4px;
-  padding: 0 7px;
+  border-radius: var(--ui-radius, 2px);
+  padding: 0 8px;
   font-family: var(--sans);
-  font-size: calc(13px * var(--ui-font-scale, 1));
+  font-size: calc(12.5px * var(--ui-font-scale, 1));
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .cad-select:focus,
 .cad-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(20, 115, 230, 0.15);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 /* Workspace */
@@ -432,36 +433,37 @@ textarea:focus-visible {
   min-height: 0;
 }
 
-/* Adobe Left Tool Strip */
+/* Left/Right Tool Rail */
 .adobe-tool-rail {
-  width: 42px;
+  width: 40px;
   background: var(--bg-header);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 8px 0;
-  gap: 5px;
+  padding: 6px 0;
+  gap: 4px;
   overflow-y: auto;
   flex-shrink: 0;
 }
 
 .adobe-tool-icon {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border: 1px solid transparent;
-  border-radius: var(--ui-radius, 6px);
+  border-radius: var(--ui-radius, 2px);
   background: transparent;
   color: var(--text-dim);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
 }
 
 .adobe-tool-icon:hover {
   background: var(--bg-hover);
+  border-color: var(--border);
   color: var(--text-bright);
 }
 
@@ -545,10 +547,11 @@ textarea:focus-visible {
   justify-content: space-between;
   gap: 8px;
   overflow: hidden;
-  font-size: calc(11.5px * var(--ui-font-scale, 1));
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--text);
+  font-size: calc(11px * var(--ui-font-scale, 1));
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
 }
 
 .cad-dock-body {
@@ -567,7 +570,7 @@ textarea:focus-visible {
 
 /* Document Tabs */
 .cad-tabs {
-  height: 29px;
+  height: 30px;
   background: var(--bg-dock);
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -580,11 +583,11 @@ textarea:focus-visible {
   padding: 0 12px;
   border: none;
   border-right: 1px solid var(--border-subtle);
-  border-bottom: 2px solid transparent;
+  border-top: 2px solid transparent;
   background: transparent;
   color: var(--text-dim);
   font-family: var(--sans);
-  font-size: calc(12.5px * var(--ui-font-scale, 1));
+  font-size: calc(12px * var(--ui-font-scale, 1));
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -602,7 +605,7 @@ textarea:focus-visible {
   background: var(--bg-header);
   color: var(--text-bright);
   font-weight: 600;
-  border-bottom: 2px solid var(--accent);
+  border-top: 2px solid var(--accent);
 }
 
 [data-theme='dark'] .cad-tab.active {
@@ -620,56 +623,58 @@ textarea:focus-visible {
 /* Floating + Component Picker */
 .fab-add-btn {
   position: absolute;
-  bottom: 18px;
-  left: 18px;
-  width: 44px;
-  height: 44px;
-  border-radius: 22px;
+  bottom: 16px;
+  left: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--ui-radius, 2px);
   background: var(--accent);
   color: #ffffff;
-  border: none;
-  box-shadow: 0 6px 18px rgba(20, 115, 230, 0.35);
+  border: 1px solid color-mix(in srgb, #ffffff 18%, var(--accent));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   z-index: 40;
-  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background 0.15s ease, box-shadow 0.2s ease;
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1), background 0.12s ease, box-shadow 0.15s ease;
 }
 
 .fab-add-btn:hover {
   background: var(--accent-hover);
-  transform: scale(1.06);
-  box-shadow: 0 8px 22px rgba(20, 115, 230, 0.45);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
 }
 
 .fab-add-btn.open {
   transform: rotate(45deg);
-  background: #444444;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  background: var(--bg-toolbar);
+  color: var(--text-bright);
+  border-color: var(--border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
 }
 
 .fab-drawer {
   position: absolute;
-  bottom: 72px;
-  left: 18px;
-  width: 340px;
+  bottom: 60px;
+  left: 16px;
+  width: 344px;
   max-height: 430px;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(12px);
+  background: var(--bg-header);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.14);
+  border-radius: var(--ui-radius, 2px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.26);
   display: flex;
   flex-direction: column;
   z-index: 39;
   overflow: hidden;
-  animation: fadeSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: fadeSlideUp 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .fab-drawer-head {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 9px 11px;
+  background: var(--bg-toolbar);
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -692,25 +697,23 @@ textarea:focus-visible {
   text-align: left;
   background: var(--bg-toolbar);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 8px 10px;
+  border-radius: var(--ui-radius, 2px);
+  padding: 7px 9px;
   font-family: var(--sans);
-  font-size: calc(13px * var(--ui-font-scale, 1));
+  font-size: calc(12px * var(--ui-font-scale, 1));
   font-weight: 500;
   color: var(--text-bright);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, transform 0.1s ease;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 
 .fab-chip:hover {
   background: var(--bg-active);
   border-color: var(--accent);
   color: var(--text-active);
-  box-shadow: 0 2px 6px rgba(0, 95, 184, 0.16);
-  transform: translateY(-1px);
 }
 
 /* Bottom Console */
@@ -787,23 +790,24 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
+  padding: 0 10px;
   font-family: var(--mono);
-  font-size: calc(12.5px * var(--ui-font-scale, 1));
+  font-size: calc(11.5px * var(--ui-font-scale, 1));
   color: var(--text-dim);
 }
 
 .cad-status-group {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* Modal */
 .cad-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(8, 10, 14, 0.56);
+  background: rgba(8, 10, 14, 0.6);
+  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -369,23 +369,45 @@ export const StartPage: React.FC<StartPageProps> = ({
                     border: isSel ? '1px solid var(--accent)' : '1px solid var(--border)',
                     cursor: 'pointer',
                     display: 'flex',
-                    flexDirection: 'column',
-                    gap: 5,
+                    alignItems: 'center',
+                    gap: 10,
                     color: 'var(--text)',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontWeight: 600, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>{opt.name}</span>
-                    <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--accent)', fontWeight: 600 }}>
-                      {opt.voltage}
-                    </span>
+                  <div
+                    style={{
+                      width: 48,
+                      height: 36,
+                      flexShrink: 0,
+                      borderRadius: 'var(--ui-radius, 2px)',
+                      background: 'var(--bg-canvas)',
+                      border: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {opt.key !== 'blank' && COMPONENT_LIBRARY[opt.key as ComponentKind] ? (
+                      <ComponentPreview kind={opt.key as ComponentKind} width={42} height={30} />
+                    ) : (
+                      <Layers size={16} style={{ opacity: 0.5 }} />
+                    )}
                   </div>
-                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>{opt.mcu}</div>
-                  {isSel && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontWeight: 600 }}>
-                      <CheckCircle2 size={11} /> Active Target
+                  <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontWeight: 600, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-bright)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{opt.name}</span>
+                      <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--accent)', fontWeight: 600, flexShrink: 0 }}>
+                        {opt.voltage}
+                      </span>
                     </div>
-                  )}
+                    <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{opt.mcu}</div>
+                    {isSel && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontWeight: 600 }}>
+                        <CheckCircle2 size={10} /> Active Target
+                      </div>
+                    )}
+                  </div>
                 </button>
               );
             })}
@@ -415,11 +437,33 @@ export const StartPage: React.FC<StartPageProps> = ({
                   className="adobe-home-section"
                   style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}
                 >
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)', marginBottom: 4 }}>
-                      {tpl.title}
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <div
+                      style={{
+                        width: 52,
+                        height: 38,
+                        flexShrink: 0,
+                        borderRadius: 'var(--ui-radius, 2px)',
+                        background: 'var(--bg-canvas)',
+                        border: '1px solid var(--border-subtle)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {tpl.key !== 'blank' && COMPONENT_LIBRARY[tpl.key as ComponentKind] ? (
+                        <ComponentPreview kind={tpl.key as ComponentKind} width={46} height={32} />
+                      ) : (
+                        <Layers size={16} style={{ opacity: 0.5 }} />
+                      )}
                     </div>
-                    <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.45 }}>{tpl.desc}</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)', marginBottom: 3 }}>
+                        {tpl.title}
+                      </div>
+                      <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.45 }}>{tpl.desc}</div>
+                    </div>
                   </div>
                   <button
                     className="cad-btn-primary"
