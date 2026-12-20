@@ -274,4 +274,21 @@ describe('CircuitForge Core Engines', () => {
     expect(solved.pinVoltages['r1:1']).toBeCloseTo(5.0, 1);
     expect(solved.componentCurrentsMa['r1']).toBeCloseTo(5.0, 1);
   });
+
+  it('detects bypassed/shorted resistors in Circuit Doctor', () => {
+    const components: SchematicComponent[] = [
+      { id: 'r1', refDes: 'R1', kind: 'resistor', x: 0, y: 0, rotation: 0, props: { resistanceOhms: 220 } },
+    ];
+    const nets = [
+      {
+        name: 'N_SHORT',
+        pins: [
+          { componentId: 'r1', refDes: 'R1', pinId: '1', pinName: '1' },
+          { componentId: 'r1', refDes: 'R1', pinId: '2', pinName: '2' },
+        ],
+      },
+    ];
+    const issues = runCircuitDoctor(components, nets);
+    expect(issues.some((i) => i.id === 'bypass-r1')).toBe(true);
+  });
 });

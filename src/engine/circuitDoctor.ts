@@ -130,6 +130,33 @@ export function runCircuitDoctor(
     }
   }
 
+  // Check for 2-pin passives/fuses/diodes shorted/bypassed across both terminals
+  for (const comp of components) {
+    const def = COMPONENT_LIBRARY[comp.kind];
+    if (!def || def.pins.length !== 2) continue;
+    if (
+      comp.kind !== 'resistor' &&
+      comp.kind !== 'diode' &&
+      comp.kind !== 'zener_diode' &&
+      comp.kind !== 'capacitor' &&
+      comp.kind !== 'inductor' &&
+      comp.kind !== 'fuse'
+    ) {
+      continue;
+    }
+    const n1 = pinToNet.get(`${comp.id}:${def.pins[0].id}`);
+    const n2 = pinToNet.get(`${comp.id}:${def.pins[1].id}`);
+    if (n1 && n2 && n1.name === n2.name) {
+      issues.push({
+        id: `bypass-${comp.id}`,
+        severity: 'warning',
+        title: `${comp.refDes} is bypassed / shorted across its pins`,
+        detail: `Both pins of ${comp.refDes} connect to ${n1.name}, so current bypasses ${comp.refDes} completely.`,
+        netName: n1.name,
+      });
+    }
+  }
+
   // Check MCUs missing GND connection
   for (const comp of components) {
     const def = COMPONENT_LIBRARY[comp.kind];

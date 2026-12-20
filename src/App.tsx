@@ -433,6 +433,61 @@ export function App() {
   const [showHeatmap, setShowHeatmap] = useState<boolean>(false);
   const [serialMode, setSerialMode] = useState<'log' | 'plotter'>('log');
   const [serialTxInput, setSerialTxInput] = useState<string>('');
+  const [quickEditId, setQuickEditId] = useState<string | null>(null);
+  const [workspacePreset, setWorkspacePreset] = useState<'drafting' | 'coding' | 'pcb' | 'debug'>('drafting');
+  const [recentPartKinds, setRecentPartKinds] = useState<ComponentKind[]>(() => {
+    try {
+      const saved = localStorage.getItem('volcad_recent_parts');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return ['resistor', 'led', 'button', 'breadboard', 'net_label', 'arduino_uno'];
+  });
+
+  const recordRecentPart = useCallback((kind: ComponentKind) => {
+    setRecentPartKinds((prev) => {
+      const next = [kind, ...prev.filter((k) => k !== kind)].slice(0, 6);
+      try {
+        localStorage.setItem('volcad_recent_parts', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const applyWorkspacePreset = useCallback(
+    (preset: 'drafting' | 'coding' | 'pcb' | 'debug') => {
+      setWorkspacePreset(preset);
+      if (preset === 'drafting') {
+        setViewMode('schematic');
+        setExplorerOpen(true);
+        setOpenRightPanels((p) => ({ ...p, code: false, drc: false, analyzer: false, properties: false }));
+        setBottomDockHeight(105);
+      } else if (preset === 'coding') {
+        setViewMode('schematic');
+        setExplorerOpen(true);
+        setOpenRightPanels((p) => ({ ...p, code: true, properties: false, drc: false }));
+        setBottomDockHeight(165);
+      } else if (preset === 'pcb') {
+        setViewMode('pcb');
+        setPcb3D(false);
+        setExplorerOpen(true);
+        setOpenRightPanels((p) => ({ ...p, drc: true, code: false }));
+      } else if (preset === 'debug') {
+        setViewMode('schematic');
+        setShowNodeVoltages(true);
+        setShowHeatmap(true);
+        setOpenRightPanels((p) => ({ ...p, analyzer: true, properties: true, code: false }));
+        setBottomDockHeight(195);
+      }
+    },
+    []
+  );
   const [pinnedProbes, setPinnedProbes] = useState<Array<{ label: string; netName?: string; lastV?: number; trigger?: 'none' | 'high' | 'low' }>>([]);
   const pinnedProbesRef = useRef(pinnedProbes);
   pinnedProbesRef.current = pinnedProbes;
@@ -1419,12 +1474,17 @@ export function App() {
         setPcbTool('select');
         setPlacingKind(null);
         setTaskbarPartsOpen(false);
+        setQuickEditId(null);
         return;
       }
 
       if (inText) return;
 
-      if (e.key === 'r' || e.key === 'R') rotateSelected();
+      if (e.key === 'e' || e.key === 'E') {
+        if (selectedId && project?.components.some((c) => c.id === selectedId)) {
+          setQuickEditId((prev) => (prev === selectedId ? null : selectedId));
+        }
+      } else if (e.key === 'r' || e.key === 'R') rotateSelected();
       else if (e.key === 'm' || e.key === 'M') mirrorSelected();
       else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
       else if (e.key === 'p' || e.key === 'P') {
@@ -3662,9 +3722,37 @@ export function App() {
                   type="text"
                   className="cad-input"
                   style={{ flex: 1 }}
-                  placeholder="Search parts, boards, breadboards..."
+                  placeholder="Search parts, boards, breadboards... (Enter to place)"
                   value={componentSearch}
                   onChange={(e) => setComponentSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const firstGroup = COMPONENT_GROUPS.find((grp) =>
+                        (drawerCategory === 'All' || grp.label === drawerCategory) &&
+                        grp.items.some((k) => {
+                          if (!searchLower) return true;
+                          const def = COMPONENT_LIBRARY[k];
+                          const hay = `${def.name} ${def.prefix} ${grp.label} ${COMPONENT_ALIASES[k] ?? ''}`.toLowerCase();
+                          return hay.includes(searchLower);
+                        })
+                      );
+                      const match = firstGroup?.items.find((k) => {
+                        if (!searchLower) return true;
+                        const def = COMPONENT_LIBRARY[k];
+                        const hay = `${def.name} ${def.prefix} ${firstGroup.label} ${COMPONENT_ALIASES[k] ?? ''}`.toLowerCase();
+                        return hay.includes(searchLower);
+                      });
+                      if (match) {
+                        recordRecentPart(match);
+                        setViewMode('schematic');
+                        setSchTool('place');
+                        setPlacingKind(match);
+                        setTaskbarPartsOpen(false);
+                        setStatusNotice(getPlacementHint(match));
+                        window.setTimeout(() => setStatusNotice(null), 5000);
+                      }
+                    }
+                  }}
                 />
               </div>
               <div
@@ -3695,6 +3783,40 @@ export function App() {
                 ))}
               </div>
               <div style={{ overflowY: 'auto', padding: 8, flex: 1 }}>
+                {!searchLower && drawerCategory === 'All' && recentPartKinds.length > 0 && (
+                  <div style={{ marginBottom: 8 }}>
+                    <div className="cad-group-label">Pinned &amp; Recent</div>
+                    <div className="fab-chip-grid">
+                      {recentPartKinds
+                        .filter((k) => Boolean(COMPONENT_LIBRARY[k]))
+                        .map((kind) => {
+                          const def = COMPONENT_LIBRARY[kind];
+                          return (
+                            <button
+                              key={`recent-${kind}`}
+                              className="fab-chip"
+                              style={{ height: 'auto', minHeight: 34, padding: '4px 8px', gap: 8 }}
+                              onMouseEnter={() => setHoveredPartKind(kind)}
+                              onClick={() => {
+                                recordRecentPart(kind);
+                                setViewMode('schematic');
+                                setSchTool('place');
+                                setPlacingKind(kind);
+                                setTaskbarPartsOpen(false);
+                                setStatusNotice(getPlacementHint(kind));
+                                window.setTimeout(() => setStatusNotice(null), 5000);
+                              }}
+                            >
+                              <ComponentPreview kind={kind} width={34} height={24} />
+                              <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {def.name}
+                              </span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
                 {COMPONENT_GROUPS.filter(
                   (grp) => drawerCategory === 'All' || grp.label === drawerCategory
                 ).map((grp) => {
@@ -3718,6 +3840,7 @@ export function App() {
                               style={{ height: 'auto', minHeight: 36, padding: '5px 8px', gap: 8 }}
                               onMouseEnter={() => setHoveredPartKind(kind)}
                               onClick={() => {
+                                recordRecentPart(kind);
                                 setViewMode('schematic');
                                 setSchTool('place');
                                 setPlacingKind(kind);
@@ -3857,30 +3980,6 @@ export function App() {
         )}
 
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-          <button
-            className="cad-tbtn"
-            style={{ padding: '0 7px' }}
-            onClick={() => setGridStyle((s) => (s === 'checks' ? 'dots' : 'checks'))}
-            title="Switch Drawspace Grid (Checks / Dotted Matrix)"
-          >
-            <Grid size={13} /> {gridStyle === 'checks' ? 'Checks' : 'Dots'}
-          </button>
-          <button
-            className={`cad-tbtn ${showNodeVoltages ? 'active' : ''}`}
-            style={{ padding: '0 7px' }}
-            onClick={() => setShowNodeVoltages((v) => !v)}
-            title="Show live node voltages on schematic pins"
-          >
-            <Activity size={13} /> Volt
-          </button>
-          <button
-            className={`cad-tbtn ${showHeatmap ? 'active' : ''}`}
-            style={{ padding: '0 7px' }}
-            onClick={() => setShowHeatmap((v) => !v)}
-            title="Live Current & Power Heatmap on active components"
-          >
-            <Flame size={13} /> Heat
-          </button>
           <button
             className="cad-tbtn"
             style={{ padding: '0 7px' }}
@@ -4564,6 +4663,16 @@ export function App() {
                     <FlipHorizontal2 size={12} /> Mirror (M)
                   </button>
                 )}
+                {selectedComp && (
+                  <button
+                    className={`cad-tbtn ${quickEditId === selectedComp.id ? 'active' : ''}`}
+                    style={{ height: 24, padding: '0 7px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
+                    onClick={() => setQuickEditId((prev) => (prev === selectedComp.id ? null : selectedComp.id))}
+                    title="Quick Edit Properties (E)"
+                  >
+                    <Pencil size={12} /> Edit (E)
+                  </button>
+                )}
                 <button
                   className="cad-tbtn"
                   style={{ height: 24, padding: '0 7px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
@@ -4583,6 +4692,199 @@ export function App() {
               </div>
               );
             })()}
+            {selectedComp && quickEditId === selectedComp.id && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 66,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 25,
+                  width: 260,
+                  padding: '10px 12px',
+                  borderRadius: 'var(--ui-radius, 2px)',
+                  background: 'var(--bg-header)',
+                  border: '1px solid var(--border)',
+                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, color: 'var(--text-bright)' }}>
+                  <span>Quick Edit · {selectedComp.refDes}</span>
+                  <button className="cad-tbtn" style={{ height: 20, padding: '0 4px' }} onClick={() => setQuickEditId(null)}>
+                    <X size={12} />
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  <span style={{ fontSize: 10.5, color: 'var(--text-dim)' }}>Label / Custom Name</span>
+                  <input
+                    className="cad-input"
+                    style={{ height: 24 }}
+                    value={String(selectedComp.props.customName ?? '')}
+                    placeholder="e.g. Status LED"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateComponents((cs) => cs.map((c) => (c.id === selectedComp.id ? { ...c, props: { ...c.props, customName: val } } : c)));
+                    }}
+                  />
+                </div>
+                {selectedComp.kind === 'resistor' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 10.5, color: 'var(--text-dim)' }}>Resistance (Ω)</span>
+                    <input
+                      type="number"
+                      className="cad-input"
+                      style={{ height: 24 }}
+                      value={Number(selectedComp.props.resistanceOhms ?? 220)}
+                      onChange={(e) => {
+                        const val = Math.max(1, Number(e.target.value) || 220);
+                        updateComponents((cs) => cs.map((c) => (c.id === selectedComp.id ? { ...c, props: { ...c.props, resistanceOhms: val } } : c)));
+                      }}
+                    />
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      {[220, 1000, 4700, 10000].map((r) => (
+                        <button
+                          key={r}
+                          className="cad-btn-secondary"
+                          style={{ flex: 1, height: 22, padding: 0, fontSize: 10 }}
+                          onClick={() => updateComponents((cs) => cs.map((c) => (c.id === selectedComp.id ? { ...c, props: { ...c.props, resistanceOhms: r } } : c)))}
+                        >
+                          {r >= 1000 ? `${r / 1000}k` : `${r}Ω`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {selectedComp.kind === 'led' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span style={{ fontSize: 10.5, color: 'var(--text-dim)' }}>LED Color</span>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      {['red', 'green', 'blue', 'yellow', 'amber'].map((col) => (
+                        <button
+                          key={col}
+                          className="cad-btn-secondary"
+                          style={{
+                            flex: 1,
+                            height: 22,
+                            padding: 0,
+                            fontSize: 10,
+                            borderColor: selectedComp.props.color === col ? 'var(--accent)' : undefined,
+                          }}
+                          onClick={() => updateComponents((cs) => cs.map((c) => (c.id === selectedComp.id ? { ...c, props: { ...c.props, color: col } } : c)))}
+                        >
+                          {col.slice(0, 3).toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {(selectedComp.kind === 'vcc' || selectedComp.kind === 'battery_9v' || selectedComp.kind === 'lipo_3s') && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <span style={{ fontSize: 10.5, color: 'var(--text-dim)' }}>Voltage (V)</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      className="cad-input"
+                      style={{ height: 24 }}
+                      value={Number(selectedComp.props.voltage ?? 5)}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 5;
+                        updateComponents((cs) => cs.map((c) => (c.id === selectedComp.id ? { ...c, props: { ...c.props, voltage: val } } : c)));
+                      }}
+                    />
+                  </div>
+                )}
+                {selectedComp.kind === 'net_label' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <span style={{ fontSize: 10.5, color: 'var(--text-dim)' }}>Net Label</span>
+                    <input
+                      className="cad-input"
+                      style={{ height: 24 }}
+                      value={String(selectedComp.props.netLabel ?? 'BUS_1')}
+                      onChange={(e) => {
+                        const val = e.target.value.toUpperCase();
+                        updateComponents((cs) => cs.map((c) => (c.id === selectedComp.id ? { ...c, props: { ...c.props, netLabel: val } } : c)));
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+            <div
+              style={{
+                position: 'absolute',
+                left: 30,
+                top: 34,
+                zIndex: 18,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 3,
+                padding: 4,
+                borderRadius: 'var(--ui-radius, 2px)',
+                background: 'var(--bg-header)',
+                border: '1px solid var(--border)',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+              }}
+            >
+              {(
+                [
+                  { id: 'select', label: 'Select (V)', icon: <MousePointer size={13} /> },
+                  { id: 'wire', label: 'Wire (W)', icon: <Waypoints size={13} /> },
+                  { id: 'lasso', label: 'Lasso (L)', icon: <Lasso size={13} /> },
+                  { id: 'probe', label: 'Probe (P)', icon: <Zap size={13} /> },
+                  { id: 'measure', label: 'Measure', icon: <Ruler size={13} /> },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  className={`cad-tbtn ${schTool === t.id ? 'active' : ''}`}
+                  style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
+                  onClick={() => {
+                    setSchTool(t.id);
+                    setPlacingKind(null);
+                  }}
+                  title={t.label}
+                >
+                  {t.icon}
+                </button>
+              ))}
+              <div style={{ height: 1, background: 'var(--border-subtle)', margin: '2px 0' }} />
+              <button
+                className="cad-tbtn"
+                style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
+                onClick={() => setZoomAction((z) => ({ type: 'reset', seq: (z?.seq ?? 0) + 1 }))}
+                title="Fit View"
+              >
+                <Maximize2 size={13} />
+              </button>
+              <button
+                className="cad-tbtn"
+                style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
+                onClick={() => setGridStyle((s) => (s === 'checks' ? 'dots' : 'checks'))}
+                title={`Grid: ${gridStyle === 'checks' ? 'Checks' : 'Dots'}`}
+              >
+                <Grid size={13} />
+              </button>
+              <button
+                className={`cad-tbtn ${showNodeVoltages ? 'active' : ''}`}
+                style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
+                onClick={() => setShowNodeVoltages((v) => !v)}
+                title="Live Node Voltages"
+              >
+                <Activity size={13} />
+              </button>
+              <button
+                className={`cad-tbtn ${showHeatmap ? 'active' : ''}`}
+                style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
+                onClick={() => setShowHeatmap((v) => !v)}
+                title="Current & Power Heatmap"
+              >
+                <Flame size={13} />
+              </button>
+            </div>
             <div style={{ position: 'relative', width: '100%', height: '100%' }}>
               <div
                 style={{
@@ -7308,6 +7610,20 @@ export function App() {
           {statusNotice && <span style={{ color: 'var(--green)' }}>{statusNotice}</span>}
         </div>
         <div className="cad-status-group">
+          <div className="cad-segmented" style={{ padding: 1, height: 18 }}>
+            {(['drafting', 'coding', 'pcb', 'debug'] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`cad-segmented-btn ${workspacePreset === p ? 'active' : ''}`}
+                style={{ height: 14, padding: '0 6px', fontSize: 'calc(9.5px * var(--ui-font-scale, 1))', textTransform: 'capitalize' }}
+                onClick={() => applyWorkspacePreset(p)}
+                title={`Switch to ${p} layout`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
           {selectedIds.length > 1 && <span>Selected: {selectedIds.length}</span>}
           <span>Nets: {nets.length}</span>
           <span>DRC: {drcViolations.length}</span>
