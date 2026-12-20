@@ -79,7 +79,7 @@ interface SchematicCanvasProps {
   board?: { widthMm: number; heightMm: number };
   onPinProbe?: (label: string, voltage: number | undefined, netName?: string) => void;
   onOpenProperties?: () => void;
-  captureRef?: React.MutableRefObject<(() => string) | null>;
+  captureRef?: React.MutableRefObject<((opts?: { style?: 'realistic' | 'ieee'; forceLight?: boolean }) => string) | null>;
   onViewportChange?: (vp: { panX: number; panY: number; zoom: number; canvasW: number; canvasH: number }) => void;
   schematicStyle?: 'realistic' | 'ieee';
   projectName?: string;
@@ -322,9 +322,12 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     h: number,
     viewPan: Point,
     viewZoom: number,
-    interactive: boolean
+    interactive: boolean,
+    styleOverride?: 'realistic' | 'ieee',
+    lightOverride?: boolean
   ) => {
-    const isDark = theme === 'dark';
+    const activeStyle = styleOverride ?? schematicStyle;
+    const isDark = lightOverride ? false : theme === 'dark';
     ctx.fillStyle = isDark ? '#15181e' : '#fcfcfc';
     ctx.fillRect(0, 0, w, h);
 
@@ -422,7 +425,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       return undefined;
     };
 
-    if (schematicStyle === 'ieee') {
+    if (activeStyle === 'ieee') {
       let minX = 0;
       let minY = 0;
       let maxX = 48;
@@ -449,7 +452,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       );
       const wireColor =
         wire.color ||
-        (schematicStyle === 'ieee'
+        (activeStyle === 'ieee'
           ? isDark
             ? '#2dd4bf'
             : '#0f766e'
@@ -645,7 +648,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ctx.translate(-cx, -cy);
       }
 
-      if (schematicStyle === 'ieee') {
+      if (activeStyle === 'ieee') {
         renderIeeeComponent(
           ctx,
           bodyComp as SchematicComponent,
@@ -1310,7 +1313,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         const pinPx = px + local.x * GRID_PX;
         const pinPy = py + local.y * GRID_PX;
 
-        if (schematicStyle !== 'ieee' && def.category === 'MCU') {
+        if (activeStyle !== 'ieee' && def.category === 'MCU') {
           const effSide =
             comp.rotation === 0
               ? pin.side
@@ -1724,7 +1727,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     }
 
     if (captureRef) {
-      captureRef.current = () => {
+      captureRef.current = (opts?: { style?: 'realistic' | 'ieee'; forceLight?: boolean }) => {
         let minX = Infinity;
         let minY = Infinity;
         let maxX = -Infinity;
@@ -1764,7 +1767,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         const fitZoom = Math.min(outW / worldW, outH / worldH);
         const fitPanX = (outW - worldW * fitZoom) / 2 - (minX - pad) * GRID_PX * fitZoom;
         const fitPanY = (outH - worldH * fitZoom) / 2 - (minY - pad) * GRID_PX * fitZoom;
-        renderScene(offCtx, outW, outH, { x: fitPanX, y: fitPanY }, fitZoom, false);
+        renderScene(offCtx, outW, outH, { x: fitPanX, y: fitPanY }, fitZoom, false, opts?.style, opts?.forceLight);
         return off.toDataURL('image/png');
       };
     }
