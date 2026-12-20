@@ -475,10 +475,17 @@ fn cad_check_for_updates(app: AppHandle, repo_slug: String) -> UpdateCheckResult
     };
 
     let api_url = format!("https://api.github.com/repos/{}/releases/latest", slug);
-    let resp = ureq::get(&api_url)
+    let mut resp = ureq::get(&api_url)
         .set("User-Agent", "WireCAD-Updater")
         .set("Accept", "application/vnd.github+json")
         .call();
+
+    if matches!(&resp, Err(ureq::Error::Status(404, _))) && slug.eq_ignore_ascii_case("armoredglock/WireCAD") {
+        resp = ureq::get("https://api.github.com/repos/armoredglock/VolCAD/releases/latest")
+            .set("User-Agent", "WireCAD-Updater")
+            .set("Accept", "application/vnd.github+json")
+            .call();
+    }
 
     match resp {
         Ok(r) => {
