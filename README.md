@@ -6,9 +6,7 @@
     100% free, offline desktop EDA &amp; circuit simulator powered by a lightweight Rust (Tauri v2) native shell — built by <a href="https://github.com/armoredglock">Sagnik Datta</a>.
   </p>
   <p>
-    <a href="https://github.com/armoredglock/WireCAD/releases/latest">
-      <img src="https://img.shields.io/github/v/release/armoredglock/WireCAD?label=Release&color=007acc" alt="Latest Release" />
-    </a>
+    <a href="https://github.com/armoredglock/WireCAD/releases/latest"><img src="https://img.shields.io/github/v/release/armoredglock/WireCAD?label=Release&color=007acc" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-23262c" alt="Platforms" />
     <img src="https://img.shields.io/badge/Cost-100%25%20Free%20%26%20Offline-16a34a" alt="Free & Offline" />
   </p>
