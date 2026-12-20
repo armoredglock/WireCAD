@@ -234,11 +234,6 @@ export const StartPage: React.FC<StartPageProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <img
-            src="./icon.png"
-            alt="WireCAD"
-            style={{ width: 22, height: 22, borderRadius: 'var(--ui-radius, 2px)' }}
-          />
           <span style={{ fontSize: 'calc(13.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.01em' }}>
             WireCAD
           </span>

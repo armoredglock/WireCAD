@@ -26,22 +26,26 @@ Section "WireCAD"
 
   SetOutPath "$INSTDIR"
   File "/oname=WireCAD.exe" "target\x86_64-pc-windows-gnu\release\wirecad.exe"
+  File "/oname=WireCAD.ico" "..\build\icon.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
-  CreateShortcut "$DESKTOP\WireCAD.lnk" "$INSTDIR\WireCAD.exe"
+  Delete "$DESKTOP\WireCAD.lnk"
+  CreateShortcut "$DESKTOP\WireCAD.lnk" "$INSTDIR\WireCAD.exe" "" "$INSTDIR\WireCAD.ico" 0
   CreateDirectory "$SMPROGRAMS\WireCAD"
-  CreateShortcut "$SMPROGRAMS\WireCAD\WireCAD.lnk" "$INSTDIR\WireCAD.exe"
+  CreateShortcut "$SMPROGRAMS\WireCAD\WireCAD.lnk" "$INSTDIR\WireCAD.exe" "" "$INSTDIR\WireCAD.ico" 0
   CreateShortcut "$SMPROGRAMS\WireCAD\Uninstall WireCAD.lnk" "$INSTDIR\Uninstall.exe"
 
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "DisplayName" "WireCAD"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "DisplayVersion" "2.0.2"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "Publisher" "Sagnik Datta"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "DisplayIcon" "$INSTDIR\WireCAD.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "DisplayIcon" "$INSTDIR\WireCAD.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  ExecWait '"$SYSDIR\ie4uinit.exe" -show'
 SectionEnd
 
 Section "Uninstall"
   Delete "$INSTDIR\WireCAD.exe"
+  Delete "$INSTDIR\WireCAD.ico"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$DESKTOP\WireCAD.lnk"

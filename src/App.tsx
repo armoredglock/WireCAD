@@ -2728,11 +2728,6 @@ export function App() {
         </div>
         <div className="cad-modal-body" style={{ padding: 18, gap: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <img
-              src="./icon.png"
-              alt="WireCAD"
-              style={{ width: 44, height: 44, borderRadius: 4, border: '1px solid var(--border)', flexShrink: 0 }}
-            />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
                 WireCAD v2.0.2
@@ -5113,19 +5108,38 @@ export function App() {
                       </button>
                     </div>
                     {sim.serialOutput.length > 0 && (
-                      <button
-                        className="cad-tbtn"
-                        style={{ height: 18, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
-                        onClick={() =>
-                          setSim((s) => {
-                            const next = { ...s, serialOutput: [] };
-                            simRef.current = next;
-                            return next;
-                          })
-                        }
-                      >
-                        Clear
-                      </button>
+                      <>
+                        <button
+                          className="cad-tbtn"
+                          style={{ height: 18, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                          title="Export Serial Log / Telemetry to CSV"
+                          onClick={() => {
+                            const rows = ['index,line', ...sim.serialOutput.map((line, i) => `${i + 1},"${String(line).replace(/"/g, '""')}"`)];
+                            const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `${(project.name || 'wirecad').replace(/[^a-zA-Z0-9_-]/g, '_')}_serial.csv`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                        >
+                          CSV
+                        </button>
+                        <button
+                          className="cad-tbtn"
+                          style={{ height: 18, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                          onClick={() =>
+                            setSim((s) => {
+                              const next = { ...s, serialOutput: [] };
+                              simRef.current = next;
+                              return next;
+                            })
+                          }
+                        >
+                          Clear
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -6490,6 +6504,55 @@ export function App() {
                             </div>
                           );
                         })}
+                      </div>
+                      <div style={{ marginTop: 6, paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                          <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)' }}>
+                            Circuit Netlist
+                          </span>
+                          <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--text-dim)' }}>
+                            {nets.length} {nets.length === 1 ? 'net' : 'nets'}
+                          </span>
+                        </div>
+                        {nets.length === 0 ? (
+                          <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                            No wired nets yet. Press W to connect pins.
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            {nets.slice(0, 18).map((net) => {
+                              const nv = sim.netVoltages[net.name];
+                              const pinRefs = net.pins
+                                .map((p) => {
+                                  const comp = project.components.find((c) => c.id === p.componentId);
+                                  return comp ? `${comp.refDes}.${p.pinId}` : p.pinId;
+                                })
+                                .slice(0, 4);
+                              return (
+                                <div
+                                  key={net.name}
+                                  style={{
+                                    padding: '4px 7px',
+                                    borderRadius: 'var(--ui-radius, 2px)',
+                                    background: 'var(--bg-dock)',
+                                    border: '1px solid var(--border-subtle)',
+                                    fontSize: 'calc(10.5px * var(--ui-font-scale, 1))',
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--accent)' }}>{net.name}</span>
+                                    <span style={{ fontFamily: 'var(--mono)', color: nv !== undefined ? 'var(--text-bright)' : 'var(--text-dim)' }}>
+                                      {nv !== undefined ? `${nv.toFixed(2)}V` : `${net.pins.length} pins`}
+                                    </span>
+                                  </div>
+                                  <div style={{ fontFamily: 'var(--mono)', fontSize: 'calc(9.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {pinRefs.join(' · ')}{net.pins.length > 4 ? ` +${net.pins.length - 4}` : ''}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                       {def?.category === 'MCU' && (() => {
                         const syncItems = analyzeCodeToSchematicSync(currentFw.code, targetComp, nets);
