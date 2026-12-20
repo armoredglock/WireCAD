@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VolCAD",
+  "productName": "WireCAD",
   "version": "2.0.2",
-  "identifier": "dev.volcad.studio",
+  "identifier": "dev.wirecad.studio",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "VolCAD",
+        "title": "WireCAD",
         "width": 1400,
         "height": 860,
         "minWidth": 960,

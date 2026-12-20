@@ -103,7 +103,7 @@ fn sanitize_name(name: &str) -> String {
         })
         .collect();
     if cleaned.is_empty() {
-        "VolCAD_Project".to_string()
+        "WireCAD_Project".to_string()
     } else {
         cleaned
     }
@@ -113,7 +113,7 @@ fn recent_file_path(app: &AppHandle) -> PathBuf {
     let base = app
         .path()
         .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("volcad"));
+        .unwrap_or_else(|_| std::env::temp_dir().join("wirecad"));
     let _ = fs::create_dir_all(&base);
     base.join("recent-projects.json")
 }
@@ -151,7 +151,7 @@ fn write_project_bundle(folder_path: &Path, project: &Value, board_label: &str) 
 
     let mut proj_json = serde_json::to_string_pretty(project).map_err(|e| e.to_string())?;
     proj_json.push('\n');
-    fs::write(folder_path.join("project.volcad.json"), proj_json).map_err(|e| e.to_string())?;
+    fs::write(folder_path.join("project.wirecad.json"), proj_json).map_err(|e| e.to_string())?;
 
     if let Some(files) = project.get("files").and_then(|v| v.as_array()) {
         for f in files {
@@ -166,12 +166,12 @@ fn write_project_bundle(folder_path: &Path, project: &Value, board_label: &str) 
     }
 
     let meta = serde_json::json!({
-        "name": project.get("name").and_then(|v| v.as_str()).unwrap_or("VolCAD Project"),
+        "name": project.get("name").and_then(|v| v.as_str()).unwrap_or("WireCAD Project"),
         "boardLabel": board_label,
         "updatedAt": now_iso(),
     });
     fs::write(
-        folder_path.join(".volcad-meta.json"),
+        folder_path.join(".wirecad-meta.json"),
         serde_json::to_string_pretty(&meta).unwrap_or_default(),
     )
     .map_err(|e| e.to_string())?;
@@ -210,7 +210,7 @@ fn cad_get_default_projects_dir(app: AppHandle) -> String {
         .path()
         .document_dir()
         .unwrap_or_else(|_| std::env::temp_dir());
-    let dir = docs.join("VolCAD Projects");
+    let dir = docs.join("WireCAD Projects");
     let _ = fs::create_dir_all(&dir);
     dir.to_string_lossy().to_string()
 }
@@ -267,19 +267,21 @@ fn cad_open_project_folder(app: AppHandle, folder_path: Option<String>) -> Resul
         },
     };
 
-    let proj_file = if target.join("project.volcad.json").exists() {
+    let proj_file = if target.join("project.wirecad.json").exists() {
+        target.join("project.wirecad.json")
+    } else if target.join("project.volcad.json").exists() {
         target.join("project.volcad.json")
     } else if target.join("project.circuitforge.json").exists() {
         target.join("project.circuitforge.json")
     } else {
-        return Err("Selected folder does not contain a VolCAD project file.".to_string());
+        return Err("Selected folder does not contain a WireCAD project file.".to_string());
     };
 
     let raw = fs::read_to_string(&proj_file).map_err(|e| e.to_string())?;
     let project: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
 
     let mut board_label = "Custom".to_string();
-    if let Ok(meta_raw) = fs::read_to_string(target.join(".volcad-meta.json")) {
+    if let Ok(meta_raw) = fs::read_to_string(target.join(".wirecad-meta.json")) {
         if let Ok(meta) = serde_json::from_str::<Value>(&meta_raw) {
             if let Some(lbl) = meta.get("boardLabel").and_then(|v| v.as_str()) {
                 board_label = lbl.to_string();
@@ -291,7 +293,7 @@ fn cad_open_project_folder(app: AppHandle, folder_path: Option<String>) -> Resul
         name: project
             .get("name")
             .and_then(|v| v.as_str())
-            .unwrap_or("VolCAD Project")
+            .unwrap_or("WireCAD Project")
             .to_string(),
         folder_path: target.to_string_lossy().to_string(),
         board_label: board_label.clone(),
@@ -322,7 +324,7 @@ fn cad_save_project_to_folder(
             name: project
                 .get("name")
                 .and_then(|v| v.as_str())
-                .unwrap_or("VolCAD Project")
+                .unwrap_or("WireCAD Project")
                 .to_string(),
             folder_path,
             board_label,
@@ -372,7 +374,7 @@ fn cad_export_project_pdf(html: String, default_file_name: String) -> Result<Pdf
         });
     };
 
-    let tmp_html = std::env::temp_dir().join(format!("volcad-export-{}.html", now_iso()));
+    let tmp_html = std::env::temp_dir().join(format!("wirecad-export-{}.html", now_iso()));
     fs::write(&tmp_html, html).map_err(|e| e.to_string())?;
 
     #[cfg(target_os = "windows")]
@@ -467,14 +469,14 @@ fn cad_open_external(url: String) {
 fn cad_check_for_updates(app: AppHandle, repo_slug: String) -> UpdateCheckResult {
     let current = app.package_info().version.to_string();
     let slug = if repo_slug.trim().is_empty() {
-        "armoredglock/VolCAD".to_string()
+        "armoredglock/WireCAD".to_string()
     } else {
         repo_slug.trim().to_string()
     };
 
     let api_url = format!("https://api.github.com/repos/{}/releases/latest", slug);
     let resp = ureq::get(&api_url)
-        .set("User-Agent", "VolCAD-Updater")
+        .set("User-Agent", "WireCAD-Updater")
         .set("Accept", "application/vnd.github+json")
         .call();
 
@@ -568,7 +570,7 @@ fn cad_download_and_install_update(app: AppHandle, download_url: String) -> Inst
 
     emit_prog(2, "Connecting to GitHub...");
     let resp = match ureq::get(&download_url)
-        .set("User-Agent", "VolCAD-Updater")
+        .set("User-Agent", "WireCAD-Updater")
         .call()
     {
         Ok(r) => r,
@@ -592,7 +594,7 @@ fn cad_download_and_install_update(app: AppHandle, download_url: String) -> Inst
     } else {
         ".exe"
     };
-    let dest = std::env::temp_dir().join(format!("VolCAD-update-{}{}", now_iso(), ext));
+    let dest = std::env::temp_dir().join(format!("WireCAD-update-{}{}", now_iso(), ext));
     let mut file = match fs::File::create(&dest) {
         Ok(f) => f,
         Err(e) => {
@@ -644,10 +646,10 @@ fn cad_download_and_install_update(app: AppHandle, download_url: String) -> Inst
     if ext == ".exe" {
         let local_app = std::env::var("LOCALAPPDATA").unwrap_or_default();
         let installed_exe = PathBuf::from(&local_app)
-            .join("VolCAD")
-            .join("VolCAD.exe");
+            .join("WireCAD")
+            .join("WireCAD.exe");
         let current_exe = std::env::current_exe().unwrap_or_else(|_| installed_exe.clone());
-        let ps_file = std::env::temp_dir().join(format!("volcad-update-{}.ps1", now_iso()));
+        let ps_file = std::env::temp_dir().join(format!("wirecad-update-{}.ps1", now_iso()));
         let safe_dest = dest.to_string_lossy().replace('\'', "''");
         let safe_inst = installed_exe.to_string_lossy().replace('\'', "''");
         let safe_curr = current_exe.to_string_lossy().replace('\'', "''");
@@ -659,7 +661,7 @@ fn cad_download_and_install_update(app: AppHandle, download_url: String) -> Inst
                if (-not (Get-Process -Id {pid} -ErrorAction SilentlyContinue)) {{ break }}\r\n\
                Start-Sleep -Milliseconds 300\r\n\
              }}\r\n\
-             Get-Process -Name 'VolCAD','volcad' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\r\n\
+             Get-Process -Name 'WireCAD','wirecad' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue\r\n\
              Start-Sleep -Milliseconds 400\r\n\
              Start-Process -FilePath '{safe_dest}' -ArgumentList '/S' -PassThru -Wait | Out-Null\r\n\
              Start-Sleep -Milliseconds 600\r\n\
@@ -734,5 +736,5 @@ pub fn run() {
             cad_confirm_close,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running VolCAD");
+        .expect("error while running WireCAD");
 }

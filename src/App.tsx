@@ -437,7 +437,7 @@ export function App() {
   const [workspacePreset, setWorkspacePreset] = useState<'drafting' | 'coding' | 'pcb' | 'debug'>('drafting');
   const [recentPartKinds, setRecentPartKinds] = useState<ComponentKind[]>(() => {
     try {
-      const saved = localStorage.getItem('volcad_recent_parts');
+      const saved = localStorage.getItem('wirecad_recent_parts');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -452,7 +452,7 @@ export function App() {
     setRecentPartKinds((prev) => {
       const next = [kind, ...prev.filter((k) => k !== kind)].slice(0, 6);
       try {
-        localStorage.setItem('volcad_recent_parts', JSON.stringify(next));
+        localStorage.setItem('wirecad_recent_parts', JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -705,7 +705,7 @@ export function App() {
     () => localStorage.getItem('cf_confirmUnsavedExit') !== 'false'
   );
   const [githubRepo, setGithubRepo] = useState<string>(
-    () => localStorage.getItem('cf_githubRepo') || 'armoredglock/VolCAD'
+    () => localStorage.getItem('cf_githubRepo') || 'armoredglock/WireCAD'
   );
   const [updatePrompt, setUpdatePrompt] = useState<{
     currentVersion: string;
@@ -731,7 +731,7 @@ export function App() {
     async (manual = false) => {
       const repo = githubRepo.trim();
       if (!repo) {
-        if (manual) setUpdateStatus('Enter owner/repo (e.g. user/volcad) first.');
+        if (manual) setUpdateStatus('Enter owner/repo (e.g. user/wirecad) first.');
         return;
       }
       if (manual) setUpdateStatus('Checking GitHub Releases...');
@@ -2161,7 +2161,7 @@ export function App() {
 <html>
 <head>
 <meta charset="utf-8" />
-<title>${esc(titleText)} - VolCAD Export</title>
+<title>${esc(titleText)} - WireCAD Export</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; margin: 0; padding: 24px; background: #ffffff; }
@@ -2183,7 +2183,7 @@ export function App() {
       <h1 class="title">${esc(titleText)}</h1>
       <div style="font-size:12px;color:#475569;margin-top:4px;">${esc(boardLabel)} · ${project.components.length} Components · ${project.wires.length} Wires</div>
     </div>
-    <div class="meta">Exported from VolCAD<br/>${esc(new Date().toLocaleString())}</div>
+    <div class="meta">Exported from WireCAD<br/>${esc(new Date().toLocaleString())}</div>
   </div>
   ${
     incSch
@@ -2616,7 +2616,7 @@ export function App() {
                         type="text"
                         className="cad-input"
                         style={{ flex: 1 }}
-                        placeholder="e.g. yourname/volcad"
+                        placeholder="e.g. yourname/wirecad"
                         value={githubRepo}
                         onChange={(e) => {
                           setGithubRepo(e.target.value);
@@ -2647,7 +2647,7 @@ export function App() {
     <div className="cad-modal-backdrop" onClick={() => setUpdatePrompt(null)}>
       <div className="cad-modal" style={{ width: 420 }} onClick={(e) => e.stopPropagation()}>
         <div className="cad-modal-header">
-          <span>Update Available — VolCAD v{updatePrompt.latestVersion}</span>
+          <span>Update Available — WireCAD v{updatePrompt.latestVersion}</span>
           <button className="cad-tbtn" onClick={() => setUpdatePrompt(null)}>
             Later
           </button>
@@ -2717,7 +2717,7 @@ export function App() {
     <div className="cad-modal-backdrop" onClick={() => setAboutOpen(false)}>
       <div className="cad-modal" style={{ width: 460, maxWidth: '94vw' }} onClick={(e) => e.stopPropagation()}>
         <div className="cad-modal-header" style={{ padding: '12px 16px' }}>
-          <span>About VolCAD</span>
+          <span>About WireCAD</span>
           <button
             className="cad-tbtn"
             style={{ height: 24, padding: '0 6px' }}
@@ -2730,12 +2730,12 @@ export function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <img
               src="./icon.png"
-              alt="VolCAD"
+              alt="WireCAD"
               style={{ width: 44, height: 44, borderRadius: 4, border: '1px solid var(--border)', flexShrink: 0 }}
             />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-                VolCAD v2.0.2
+                WireCAD v2.0.2
               </div>
               <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                 Schematic Capture, Multi-MCU Simulation &amp; Dual-Layer PCB Studio
@@ -2765,7 +2765,7 @@ export function App() {
           </table>
 
           <div style={{ padding: '10px 12px', borderRadius: 'var(--ui-radius, 3px)', background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)', fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)', lineHeight: 1.55 }}>
-            VolCAD is built completely free so students, hobbyists, and engineers can draw schematics, run Tinkercad-compatible firmware, inspect live voltages and faults, and export manufacturing-ready Gerbers offline on any machine.
+            WireCAD is built completely free so students, hobbyists, and engineers can draw schematics, run Tinkercad-compatible firmware, inspect live voltages and faults, and export manufacturing-ready Gerbers offline on any machine.
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -2827,7 +2827,7 @@ export function App() {
     <div className="cad-modal-backdrop" onClick={() => setGuideOpen(false)}>
       <div className="cad-modal" style={{ width: 680, maxWidth: '94vw', maxHeight: '86vh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
         <div className="cad-modal-header" style={{ padding: '12px 16px' }}>
-          <span>VolCAD User Guide &amp; Feature Reference</span>
+          <span>WireCAD User Guide &amp; Feature Reference</span>
           <button
             className="cad-tbtn"
             style={{ height: 24, padding: '0 6px' }}
@@ -3596,7 +3596,7 @@ export function App() {
             <button
               onClick={requestRestartToUpdate}
               disabled={Boolean(updateProgress)}
-              title={`Update to VolCAD v${availableUpdate.latestVersion}`}
+              title={`Update to WireCAD v${availableUpdate.latestVersion}`}
               style={{
                 background: '#3b82f6',
                 color: '#ffffff',
@@ -4252,6 +4252,20 @@ export function App() {
             <Grid size={14} />
           </button>
           <button
+            className={`adobe-tool-icon ${showNodeVoltages ? 'active' : ''}`}
+            title="Live Node Voltages"
+            onClick={() => setShowNodeVoltages((v) => !v)}
+          >
+            <Activity size={14} />
+          </button>
+          <button
+            className={`adobe-tool-icon ${showHeatmap ? 'active' : ''}`}
+            title="Current & Power Heatmap"
+            onClick={() => setShowHeatmap((v) => !v)}
+          >
+            <Flame size={14} />
+          </button>
+          <button
             className="adobe-tool-icon"
             title="Export Canvas Snapshot (PNG)"
             onClick={handleExportPng}
@@ -4813,78 +4827,6 @@ export function App() {
                 )}
               </div>
             )}
-            <div
-              style={{
-                position: 'absolute',
-                left: 30,
-                top: 34,
-                zIndex: 18,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 3,
-                padding: 4,
-                borderRadius: 'var(--ui-radius, 2px)',
-                background: 'var(--bg-header)',
-                border: '1px solid var(--border)',
-                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
-              }}
-            >
-              {(
-                [
-                  { id: 'select', label: 'Select (V)', icon: <MousePointer size={13} /> },
-                  { id: 'wire', label: 'Wire (W)', icon: <Waypoints size={13} /> },
-                  { id: 'lasso', label: 'Lasso (L)', icon: <Lasso size={13} /> },
-                  { id: 'probe', label: 'Probe (P)', icon: <Zap size={13} /> },
-                  { id: 'measure', label: 'Measure', icon: <Ruler size={13} /> },
-                ] as const
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  className={`cad-tbtn ${schTool === t.id ? 'active' : ''}`}
-                  style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
-                  onClick={() => {
-                    setSchTool(t.id);
-                    setPlacingKind(null);
-                  }}
-                  title={t.label}
-                >
-                  {t.icon}
-                </button>
-              ))}
-              <div style={{ height: 1, background: 'var(--border-subtle)', margin: '2px 0' }} />
-              <button
-                className="cad-tbtn"
-                style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
-                onClick={() => setZoomAction((z) => ({ type: 'reset', seq: (z?.seq ?? 0) + 1 }))}
-                title="Fit View"
-              >
-                <Maximize2 size={13} />
-              </button>
-              <button
-                className="cad-tbtn"
-                style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
-                onClick={() => setGridStyle((s) => (s === 'checks' ? 'dots' : 'checks'))}
-                title={`Grid: ${gridStyle === 'checks' ? 'Checks' : 'Dots'}`}
-              >
-                <Grid size={13} />
-              </button>
-              <button
-                className={`cad-tbtn ${showNodeVoltages ? 'active' : ''}`}
-                style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
-                onClick={() => setShowNodeVoltages((v) => !v)}
-                title="Live Node Voltages"
-              >
-                <Activity size={13} />
-              </button>
-              <button
-                className={`cad-tbtn ${showHeatmap ? 'active' : ''}`}
-                style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
-                onClick={() => setShowHeatmap((v) => !v)}
-                title="Current & Power Heatmap"
-              >
-                <Flame size={13} />
-              </button>
-            </div>
             <div style={{ position: 'relative', width: '100%', height: '100%' }}>
               <div
                 style={{
@@ -7982,14 +7924,14 @@ export function App() {
                   {dirty
                     ? `Do you want to save the changes to "${project?.name ?? 'Untitled Project'}" before ${
                         leaveConfirmAction === 'app-close'
-                          ? 'closing VolCAD'
+                          ? 'closing WireCAD'
                           : leaveConfirmAction === 'update-restart'
                           ? 'restarting to update'
                           : 'returning to Home'
                       }?`
                     : `Stop the running simulation and ${
                         leaveConfirmAction === 'app-close'
-                          ? 'close VolCAD'
+                          ? 'close WireCAD'
                           : leaveConfirmAction === 'update-restart'
                           ? 'restart to update'
                           : 'return to Home'

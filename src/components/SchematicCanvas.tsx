@@ -149,7 +149,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   captureRef,
   onViewportChange,
   schematicStyle = 'realistic',
-  projectName = 'VolCAD Project',
+  projectName = 'WireCAD Project',
   sheetName = 'main',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);

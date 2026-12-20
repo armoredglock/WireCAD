@@ -1,13 +1,13 @@
 <div align="center">
-  <img src="build/icon.png" alt="VolCAD Logo" width="84" height="84" />
-  <h1>VolCAD</h1>
+  <img src="build/icon.png" alt="WireCAD Logo" width="84" height="84" />
+  <h1>WireCAD</h1>
   <p>
     <strong>Schematic Capture · Multi-MCU Simulation · Drone &amp; Robotics · Dual-Layer PCB Studio</strong><br/>
     100% free, offline desktop EDA &amp; circuit simulator powered by a lightweight Rust (Tauri v2) native shell — built by <a href="https://github.com/armoredglock">Sagnik Datta</a>.
   </p>
   <p>
-    <a href="https://github.com/armoredglock/VolCAD/releases/latest">
-      <img src="https://img.shields.io/github/v/release/armoredglock/VolCAD?label=Release&color=007acc" alt="Latest Release" />
+    <a href="https://github.com/armoredglock/WireCAD/releases/latest">
+      <img src="https://img.shields.io/github/v/release/armoredglock/WireCAD?label=Release&color=007acc" alt="Latest Release" />
     </a>
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-23262c" alt="Platforms" />
     <img src="https://img.shields.io/badge/Cost-100%25%20Free%20%26%20Offline-16a34a" alt="Free & Offline" />
@@ -15,20 +15,20 @@
 </div>
 
 <p align="center">
-  <img src="docs/volcad-workspace.png" alt="VolCAD — Schematic & Simulation Workspace (Dark Mode)" width="100%" />
+  <img src="docs/wirecad-workspace.png" alt="WireCAD — Schematic & Simulation Workspace (Dark Mode)" width="100%" />
 </p>
 
 <details>
   <summary><strong>Preview: Start Screen &amp; Board Configurator (Dark Mode)</strong></summary>
   <br/>
-  <img src="docs/volcad-ui.png" alt="VolCAD — Home & Board Configurator (Dark Mode)" width="100%" />
+  <img src="docs/wirecad-ui.png" alt="WireCAD — Home & Board Configurator (Dark Mode)" width="100%" />
 </details>
 
 ---
 
-## What Makes VolCAD Different
+## What Makes WireCAD Different
 
-Most hardware workflows split you across three tools — a browser simulator for Arduino code, a schematic editor, and a PCB layout tool — or gate features behind subscriptions. **VolCAD** runs the entire workbench natively and offline:
+Most hardware workflows split you across three tools — a browser simulator for Arduino code, a schematic editor, and a PCB layout tool — or gate features behind subscriptions. **WireCAD** runs the entire workbench natively and offline:
 
 ### Schematic & Drafting
 - **Drop-In Tinkercad Compatibility** — Paste `setup()` / `loop()` sketches using `LED_BUILTIN`, `digitalWrite()`, `analogWrite()`, `tone()`, `INPUT_PULLUP`, `#define`, and `A0`–`A5` across Arduino, ESP32, Pico, STM32, and ATtiny85 without rewriting pin mappings.
@@ -63,15 +63,15 @@ Most hardware workflows split you across three tools — a browser simulator for
 
 ## Install
 
-Download the installer for your OS from **[GitHub Releases](https://github.com/armoredglock/VolCAD/releases/latest)** — no Node.js or terminal setup required.
+Download the installer for your OS from **[GitHub Releases](https://github.com/armoredglock/WireCAD/releases/latest)** — no Node.js or terminal setup required.
 
 | Platform | Package | Notes |
 | --- | --- | --- |
-| **Windows (x64)** | `VolCAD-<version>-win-x64-Setup.exe` | Run the installer (or extract `VolCAD-<version>-win-x64-Setup.zip` for portable use). |
-| **macOS (Intel / Apple Silicon)** | `VolCAD-<version>-mac-x64.dmg` / `VolCAD-<version>-mac-arm64.dmg` | Drag **VolCAD** into **Applications**. On first launch, right-click → **Open** if Gatekeeper prompts for an unsigned build. |
-| **Linux (x64)** | `VolCAD-<version>-linux-x64.AppImage` / `.deb` | `chmod +x *.AppImage && ./VolCAD-*.AppImage`, or `sudo dpkg -i VolCAD-*.deb`. |
+| **Windows (x64)** | `WireCAD-<version>-win-x64-Setup.exe` | Run the installer (or extract `WireCAD-<version>-win-x64-Setup.zip` for portable use). |
+| **macOS (Intel / Apple Silicon)** | `WireCAD-<version>-mac-x64.dmg` / `WireCAD-<version>-mac-arm64.dmg` | Drag **WireCAD** into **Applications**. On first launch, right-click → **Open** if Gatekeeper prompts for an unsigned build. |
+| **Linux (x64)** | `WireCAD-<version>-linux-x64.AppImage` / `.deb` | `chmod +x *.AppImage && ./WireCAD-*.AppImage`, or `sudo dpkg -i WireCAD-*.deb`. |
 
-VolCAD checks `armoredglock/VolCAD` on startup (and via **Settings → GitHub Updates**) and installs updates in-place automatically.
+WireCAD checks `armoredglock/WireCAD` on startup (and via **Settings → GitHub Updates**) and installs updates in-place automatically.
 
 ---
 

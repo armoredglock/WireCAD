@@ -1,9 +1,9 @@
 {
-  "name": "volcad",
+  "name": "wirecad",
   "private": true,
   "version": "2.0.2",
   "description": "Cross-platform PCB design, schematic capture, and multi-MCU circuit simulator",
-  "author": "VolCAD <support@volcad.dev>",
+  "author": "WireCAD <support@wirecad.dev>",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -20,8 +20,8 @@
     "preview": "vite preview"
   },
   "build": {
-    "appId": "dev.volcad.studio",
-    "productName": "VolCAD",
+    "appId": "dev.wirecad.studio",
+    "productName": "WireCAD",
     "asar": true,
     "compression": "maximum",
     "electronLanguages": [
@@ -51,13 +51,13 @@
           ]
         }
       ],
-      "artifactName": "VolCAD-${version}-win-${arch}-Setup.${ext}",
+      "artifactName": "WireCAD-${version}-win-${arch}-Setup.${ext}",
       "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "shortcutName": "VolCAD"
+      "shortcutName": "WireCAD"
     },
     "linux": {
       "target": [
@@ -80,9 +80,9 @@
           ]
         }
       ],
-      "maintainer": "VolCAD <support@volcad.dev>",
+      "maintainer": "WireCAD <support@wirecad.dev>",
       "category": "Science;Engineering;Electronics",
-      "artifactName": "VolCAD-${version}-linux-${arch}.${ext}",
+      "artifactName": "WireCAD-${version}-linux-${arch}.${ext}",
       "icon": "build/icon.png"
     },
     "mac": {
@@ -103,7 +103,7 @@
         }
       ],
       "category": "public.app-category.developer-tools",
-      "artifactName": "VolCAD-${version}-mac-${arch}.${ext}",
+      "artifactName": "WireCAD-${version}-mac-${arch}.${ext}",
       "icon": "build/icon.png"
     }
   },

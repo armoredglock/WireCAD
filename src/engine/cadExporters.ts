@@ -20,7 +20,7 @@ export function exportSpiceNetlist(project: CircuitProject, nets: Net[]): string
   }
 
   const lines: string[] = [
-    `* VolCAD SPICE Netlist Export — ${project.name}`,
+    `* WireCAD SPICE Netlist Export — ${project.name}`,
     `* Generated ${new Date().toISOString()}`,
     '',
   ];
@@ -67,12 +67,12 @@ export function exportSpiceNetlist(project: CircuitProject, nets: Net[]): string
 export function exportKicadSchematic(project: CircuitProject): string {
   const esc = (s: string) => s.replace(/"/g, '\\"');
   const lines: string[] = [
-    `(kicad_sch (version 20231120) (generator "VolCAD")`,
+    `(kicad_sch (version 20231120) (generator "WireCAD")`,
     `  (paper "A4")`,
     `  (title_block`,
     `    (title "${esc(project.name)}")`,
     `    (date "${new Date().toISOString().slice(0, 10)}")`,
-    `    (comment 1 "Exported from VolCAD")`,
+    `    (comment 1 "Exported from WireCAD")`,
     `  )`,
   ];
 
@@ -87,7 +87,7 @@ export function exportKicadSchematic(project: CircuitProject): string {
         ? `${c.props.capacitanceUf ?? 100}uF`
         : def?.name ?? c.kind;
     lines.push(
-      `  (symbol (lib_id "VolCAD:${esc(c.kind)}") (at ${xMm} ${yMm} ${c.rotation}) (unit 1)`,
+      `  (symbol (lib_id "WireCAD:${esc(c.kind)}") (at ${xMm} ${yMm} ${c.rotation}) (unit 1)`,
       `    (property "Reference" "${esc(c.refDes)}" (at ${xMm} ${yMm} 0))`,
       `    (property "Value" "${esc(String(val))}" (at ${xMm} ${(Number(yMm) + 2.54).toFixed(2)} 0))`,
       `  )`
@@ -175,11 +175,11 @@ export function exportSchematicSvg(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
     `  <rect x="0" y="0" width="${width}" height="${height}" fill="${bg}" />`,
     `  <defs>`,
-    `    <pattern id="volcad-grid" width="${GRID}" height="${GRID}" patternUnits="userSpaceOnUse">`,
+    `    <pattern id="wirecad-grid" width="${GRID}" height="${GRID}" patternUnits="userSpaceOnUse">`,
     `      <path d="M ${GRID} 0 L 0 0 0 ${GRID}" fill="none" stroke="${gridCol}" stroke-width="1" />`,
     `    </pattern>`,
     `  </defs>`,
-    `  <rect x="8" y="8" width="${width - 16}" height="${height - 16}" fill="url(#volcad-grid)" stroke="${borderCol}" stroke-width="1.5" />`,
+    `  <rect x="8" y="8" width="${width - 16}" height="${height - 16}" fill="url(#wirecad-grid)" stroke="${borderCol}" stroke-width="1.5" />`,
     `  <g transform="translate(${ox.toFixed(1)}, ${oy.toFixed(1)})">`,
   ];
 
@@ -287,7 +287,7 @@ export function exportSchematicSvg(
   out.push(
     `  <rect x="8" y="${tbY}" width="${width - 16}" height="${TITLE_H}" fill="${isDark ? '#161b22' : '#f8fafc'}" stroke="${borderCol}" stroke-width="1.2" />`,
     `  <text x="20" y="${tbY + 20}" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="${textCol}">${xmlEscape(project.name)}</text>`,
-    `  <text x="20" y="${tbY + 35}" font-family="Consolas, monospace" font-size="10" fill="${dimCol}">VolCAD Vector Schematic · ${project.components.length} Components · ${nets.length} Nets</text>`,
+    `  <text x="20" y="${tbY + 35}" font-family="Consolas, monospace" font-size="10" fill="${dimCol}">WireCAD Vector Schematic · ${project.components.length} Components · ${nets.length} Nets</text>`,
     `  <text x="${width - 20}" y="${tbY + 27}" text-anchor="end" font-family="Consolas, monospace" font-size="10" fill="${dimCol}">${new Date().toISOString().slice(0, 10)}</text>`,
     `</svg>`
   );

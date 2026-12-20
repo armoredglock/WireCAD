@@ -2,10 +2,8 @@ import React, { useEffect, useState } from 'react';
 import {
   FolderOpen,
   Info,
-  Moon,
   PlusCircle,
   Settings,
-  Sun,
   Cpu,
   Layers,
   Sparkles,
@@ -118,8 +116,6 @@ interface StartPageProps {
 
 export const StartPage: React.FC<StartPageProps> = ({
   onOpenProject,
-  theme = 'light',
-  onToggleTheme,
   onOpenSettings,
   onOpenAbout,
   availableUpdateVersion,
@@ -135,6 +131,8 @@ export const StartPage: React.FC<StartPageProps> = ({
   const [boardFilter, setBoardFilter] = useState<string>('');
   const [firmwareLang, setFirmwareLang] = useState<'ino' | 'py' | 'c'>('ino');
   const [pcbPreset, setPcbPreset] = useState<'100x85' | '150x120' | '200x150'>('100x85');
+  const [copperLayers, setCopperLayers] = useState<'2layer' | '1layer'>('2layer');
+  const [gridSnap, setGridSnap] = useState<'2.54' | '1.27'>('2.54');
 
   useEffect(() => {
     getDefaultProjectsDir().then(setBaseDir).catch(() => {});
@@ -238,11 +236,11 @@ export const StartPage: React.FC<StartPageProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <img
             src="./icon.png"
-            alt="VolCAD"
+            alt="WireCAD"
             style={{ width: 22, height: 22, borderRadius: 'var(--ui-radius, 2px)' }}
           />
           <span style={{ fontSize: 'calc(13.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.01em' }}>
-            VolCAD
+            WireCAD
           </span>
           <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
             v2.0.2
@@ -308,13 +306,8 @@ export const StartPage: React.FC<StartPageProps> = ({
               <Settings size={13} /> Settings
             </button>
           )}
-          {onToggleTheme && (
-            <button className="cad-tbtn" onClick={onToggleTheme} title="Toggle Theme">
-              {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
-            </button>
-          )}
           {onOpenAbout && (
-            <button className="cad-tbtn" onClick={onOpenAbout} title="About VolCAD">
+            <button className="cad-tbtn" onClick={onOpenAbout} title="About WireCAD">
               <Info size={13} /> About
             </button>
           )}
@@ -574,9 +567,8 @@ export const StartPage: React.FC<StartPageProps> = ({
 
             <div
               style={{
-                flex: '1 1 180px',
-                minHeight: 170,
-                maxHeight: 250,
+                flex: '1 1 200px',
+                minHeight: 185,
                 background: 'var(--bg-canvas)',
                 border: '1px solid var(--border)',
                 borderRadius: 'var(--ui-radius, 2px)',
@@ -684,6 +676,33 @@ export const StartPage: React.FC<StartPageProps> = ({
               </div>
             </div>
 
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="adobe-field">
+                <label>Copper Stackup</label>
+                <ThemedSelect
+                  value={copperLayers}
+                  style={{ width: '100%', height: 28 }}
+                  onChange={(val) => setCopperLayers(val as '2layer' | '1layer')}
+                  options={[
+                    { value: '2layer', label: '2-Layer (F.Cu / B.Cu)' },
+                    { value: '1layer', label: '1-Layer (Single)' },
+                  ]}
+                />
+              </div>
+              <div className="adobe-field">
+                <label>Schematic Grid</label>
+                <ThemedSelect
+                  value={gridSnap}
+                  style={{ width: '100%', height: 28 }}
+                  onChange={(val) => setGridSnap(val as '2.54' | '1.27')}
+                  options={[
+                    { value: '2.54', label: '2.54 mm (100 mil)' },
+                    { value: '1.27', label: '1.27 mm (50 mil)' },
+                  ]}
+                />
+              </div>
+            </div>
+
             {selectedOpt && (
               <div
                 style={{
@@ -701,12 +720,12 @@ export const StartPage: React.FC<StartPageProps> = ({
               >
                 <div><span style={{ color: 'var(--text-dim)' }}>MCU:</span> <strong style={{ color: 'var(--text-bright)' }}>{selectedOpt.mcu.split('·')[0].trim()}</strong></div>
                 <div><span style={{ color: 'var(--text-dim)' }}>Logic:</span> <strong style={{ color: 'var(--accent)' }}>{selectedOpt.voltage}</strong></div>
-                <div><span style={{ color: 'var(--text-dim)' }}>Board:</span> {selectedOpt.name.split('(')[0].trim()}</div>
+                <div><span style={{ color: 'var(--text-dim)' }}>Stack:</span> {copperLayers === '2layer' ? '2-Layer Cu' : '1-Layer Cu'}</div>
                 <div><span style={{ color: 'var(--text-dim)' }}>PCB:</span> {pcbPreset.replace('x', '×')} mm</div>
               </div>
             )}
 
-            <div style={{ marginTop: 'auto', display: 'flex', gap: 8, paddingTop: 6 }}>
+            <div style={{ display: 'flex', gap: 8, paddingTop: 2 }}>
               <button
                 className="cad-btn-primary"
                 style={{ flex: 1, height: 30, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
@@ -788,7 +807,7 @@ export const StartPage: React.FC<StartPageProps> = ({
                     No recent projects
                   </div>
                   <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', maxWidth: 420, lineHeight: 1.45 }}>
-                    Configure a new project on the left, open an existing <span style={{ fontFamily: 'var(--mono)' }}>.volcad</span> folder, or launch a pre-wired starter below.
+                    Configure a new project on the left, open an existing <span style={{ fontFamily: 'var(--mono)' }}>.wirecad</span> folder, or launch a pre-wired starter below.
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
                     <button
@@ -853,7 +872,7 @@ export const StartPage: React.FC<StartPageProps> = ({
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '80%' }} title={baseDir}>
                   Workspace: {baseDir}
                 </span>
-                <span>VolCAD v2.0.2</span>
+                <span>WireCAD v2.0.2</span>
               </div>
             </div>
 

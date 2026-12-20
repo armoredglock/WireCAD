@@ -1,12 +1,12 @@
 [package]
-name = "volcad"
+name = "wirecad"
 version = "2.0.2"
 description = "Cross-platform PCB design, schematic capture, and multi-MCU circuit simulator"
 authors = ["Sagnik Datta"]
 edition = "2021"
 
 [lib]
-name = "volcad_lib"
+name = "wirecad_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
