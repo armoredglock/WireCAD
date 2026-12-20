@@ -40,14 +40,15 @@ Most hardware workflows split you across three tools — a browser simulator for
 
 ### Simulation, Debugging & Safety
 - **Multi-MCU & Multi-Language** — Wire multiple boards together (e.g. dual ESP32s or Uno + Nano) with separate `.ino`, `.py` (MicroPython), `.c`, or `.cpp` files per board, powered by Modified Nodal Analysis + `avr8js`.
-- **Step Debugger & Live Serial Plotter** — Pause and step through `loop()` one instruction at a time, and switch the Serial Monitor between **Log** and **Plotter** for live multi-channel `Serial.println()` curves.
-- **Instruments & Protocol Decoder** — **Bench Multimeter** (`V` / `mA` / `Ω`), floating non-overlapping node voltage callouts, **Current & Power Heatmap** (`Heat`), **Logic Analyzer** with **UART / I2C / SPI** frame decoding, and **WebSerial USB Bridge** for physical hardware.
+- **Step Debugger, Live Serial Plotter & CSV Export** — Pause and step through `loop()` one instruction at a time, switch the Serial Monitor between **Log** and **Plotter** for live multi-channel `Serial.println()` curves, and export telemetry directly to `.csv`.
+- **Instruments, Netlist Inspector & Protocol Decoder** — **Bench Multimeter** (`V` / `mA` / `Ω`), **Circuit Netlist Inspector** (live net voltages + `RefDes.Pin` connectivity), floating non-overlapping node voltage callouts, **Current & Power Heatmap**, **Logic Analyzer** with **UART / I2C / SPI** frame decoding, and **WebSerial USB Bridge** for physical hardware.
 - **Circuit Safety Doctor & Overload Physics** — Flags **5V ↔ 3.3V logic mismatches**, **power-to-GND shorts**, **missing LED resistors**, **unconnected grounds**, and **MCU GPIO over-current** (`>20 mA` AVR / `>12 mA` 3.3V), plus `0.25W` resistor & bulb blast animations.
 
 ### Drone & Flight Kit
 - Build and simulate complete quadcopter power & propulsion stacks with the **F405 Drone Flight Controller**, **4-in-1 PDB (`5V`/`12V` BEC)**, **3S LiPo (`11.1V`)**, **30A BLDC ESC**, **2300KV Brushless Motor** (animated propeller + RPM), **ELRS/SBUS RC Receiver**, and **5.8GHz FPV VTX**, complete with a live **Drone Flight Telemetry HUD** (motor RPM bars, pack draw, estimated flight time, throttle).
 
 ### PCB, 3D View & Pro Exports
+- **Project Hub & Workspace Studio** — Configure target board, firmware language (`.ino` / `.py` / `.c`), PCB dimensions, copper stackup (`1-Layer` / `2-Layer`), and schematic grid (`2.54 mm` / `1.27 mm`) from the Start Screen, then work in a clean docked CAD workspace with dark & light themes.
 - **Live-Mirrored Dual-Layer PCB & 3D View** — Schematic placements mirror directly into `.pcb` (`F.Cu` / `B.Cu`) with ratsnest, auto-routing, DRC, and an interactive **3D Isometric PCB View** with animated current flow.
 - **Exports** — **Gerber RS-274X + Excellon**, multi-page **Project PDF** (Schematic + PCB + Code), **Vector SVG (`.svg`)**, **SPICE (`.cir`)**, **KiCad (`.kicad_sch`)**, and **BOM (`.csv`)**.
 
