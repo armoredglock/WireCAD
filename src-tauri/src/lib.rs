@@ -379,32 +379,56 @@ fn cad_export_project_pdf(html: String, default_file_name: String) -> Result<Pdf
 
     #[cfg(target_os = "windows")]
     {
-        let edge_candidates = [
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+        let browser_candidates = [
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
         ];
-        let edge = edge_candidates.iter().find(|p| Path::new(p).exists());
-        if let Some(edge_bin) = edge {
-            let status = Command::new(edge_bin)
+        let profile_dir = std::env::temp_dir().join(format!("wirecad-pdf-prof-{}", now_iso()));
+        let file_url = format!(
+            "file:///{}",
+            tmp_html.to_string_lossy().replace('\\', "/")
+        );
+
+        for bin in browser_candidates.iter().filter(|p| Path::new(p).exists()) {
+            let status = Command::new(bin)
+                .creation_flags(CREATE_NO_WINDOW)
                 .args([
-                    "--headless",
+                    "--headless=new",
                     "--disable-gpu",
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    "--allow-file-access-from-files",
                     "--no-pdf-header-footer",
+                    &format!("--user-data-dir={}", profile_dir.to_string_lossy()),
                     &format!("--print-to-pdf={}", out_pdf.to_string_lossy()),
-                    &tmp_html.to_string_lossy(),
+                    &file_url,
                 ])
                 .status();
-            let _ = fs::remove_file(&tmp_html);
+
             if status.map(|s| s.success()).unwrap_or(false) && out_pdf.exists() {
+                let _ = fs::remove_file(&tmp_html);
+                let _ = fs::remove_dir_all(&profile_dir);
                 return Ok(PdfExportResult {
                     saved: true,
                     file_path: Some(out_pdf.to_string_lossy().to_string()),
                 });
             }
         }
+
+        let _ = fs::remove_dir_all(&profile_dir);
         let _ = Command::new("cmd")
+            .creation_flags(CREATE_NO_WINDOW)
             .args(["/C", "start", "", &tmp_html.to_string_lossy()])
             .spawn();
+        return Ok(PdfExportResult {
+            saved: true,
+            file_path: Some(tmp_html.to_string_lossy().to_string()),
+        });
     }
 
     #[cfg(not(target_os = "windows"))]
