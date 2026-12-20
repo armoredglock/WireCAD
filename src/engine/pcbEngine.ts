@@ -92,18 +92,18 @@ export function syncFootprintsFromSchematic(
       const fpH = def.footprint.heightMm;
       const marginX = Math.max(12, fpW / 2 + 8);
       const marginY = Math.max(12, fpH / 2 + 8);
-      const effW = Math.max(board.widthMm, 280);
-      const effH = Math.max(board.heightMm, 180);
-      const usableW = Math.max(20, effW - marginX * 2);
-      const usableH = Math.max(20, effH - marginY * 2);
+      const effW = Math.max(board.widthMm, fpW + 24);
+      const effH = Math.max(board.heightMm, fpH + 24);
+      const usableW = Math.max(10, effW - marginX * 2);
+      const usableH = Math.max(10, effH - marginY * 2);
 
       const schCx = comp.x + def.width / 2;
       const schCy = comp.y + def.height / 2;
       const normX = Number.isFinite(minSchX) ? (schCx - minSchX) / spanX : 0.5;
       const normY = Number.isFinite(minSchY) ? (schCy - minSchY) / spanY : 0.5;
 
-      let xMm = Math.max(marginX, marginX + normX * usableW);
-      let yMm = Math.max(marginY, marginY + normY * usableH);
+      let xMm = Math.min(effW - marginX, Math.max(marginX, marginX + normX * usableW));
+      let yMm = Math.min(effH - marginY, Math.max(marginY, marginY + normY * usableH));
       const desiredX = xMm;
 
       // Resolve any bounding-box overlap without ever wrapping left of desiredX
@@ -135,8 +135,8 @@ export function fitBoardToFootprints(
   board: BoardOutline,
   footprints: PcbFootprint[]
 ): BoardOutline {
-  let reqW = Math.max(board.widthMm, 280);
-  let reqH = Math.max(board.heightMm, 180);
+  let reqW = Math.max(board.widthMm, 80);
+  let reqH = Math.max(board.heightMm, 60);
   for (const fp of footprints) {
     const def = COMPONENT_LIBRARY[fp.kind];
     const sz = getRotatedSize(def.footprint.widthMm, def.footprint.heightMm, fp.rotation);

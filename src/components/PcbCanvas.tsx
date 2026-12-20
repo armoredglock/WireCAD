@@ -639,23 +639,23 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
-    if (e.ctrlKey || e.metaKey) {
-      const rect = canvasRef.current!.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const factor = e.deltaY < 0 ? 1.12 : 0.89;
-      const nextZoom = Math.min(4.0, Math.max(0.35, zoom * factor));
-      setPan({
-        x: mx - ((mx - pan.x) / zoom) * nextZoom,
-        y: my - ((my - pan.y) / zoom) * nextZoom,
-      });
-      setZoom(nextZoom);
-    } else {
+    if (e.shiftKey) {
       setPan((p) => ({
-        x: p.x - (e.shiftKey ? e.deltaY : e.deltaX) * 0.6,
-        y: p.y - (e.shiftKey ? 0 : e.deltaY) * 0.6,
+        x: p.x - e.deltaY * 0.6,
+        y: p.y - e.deltaX * 0.6,
       }));
+      return;
     }
+    const rect = canvasRef.current!.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    const nextZoom = Math.min(4.0, Math.max(0.25, zoom * factor));
+    setPan({
+      x: mx - ((mx - pan.x) / zoom) * nextZoom,
+      y: my - ((my - pan.y) / zoom) * nextZoom,
+    });
+    setZoom(nextZoom);
   };
 
   return (

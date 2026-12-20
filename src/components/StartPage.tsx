@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { createStarterForBoard } from '../library/templates';
+import { fitBoardToFootprints, syncFootprintsFromSchematic } from '../engine/pcbEngine';
 import { COMPONENT_LIBRARY } from '../library/components';
 import { ComponentPreview } from './ComponentPreview';
 import { ThemedSelect } from './ThemedSelect';
@@ -163,7 +164,9 @@ export const StartPage: React.FC<StartPageProps> = ({
     setError(null);
     const proj = createStarterForBoard(selectedBoard, trimmed);
     const [wMm, hMm] = pcbPreset === '200x150' ? [200, 150] : pcbPreset === '150x120' ? [150, 120] : [100, 85];
-    proj.pcb.board = { widthMm: wMm, heightMm: hMm };
+    const targetBoard = { widthMm: wMm, heightMm: hMm };
+    proj.pcb.footprints = syncFootprintsFromSchematic(proj.components, [], targetBoard);
+    proj.pcb.board = fitBoardToFootprints(targetBoard, proj.pcb.footprints);
     if (firmwareLang === 'py' && proj.firmwareFiles && proj.firmwareFiles.length > 0) {
       proj.firmwareFiles = proj.firmwareFiles.map((f, i) =>
         i === 0
