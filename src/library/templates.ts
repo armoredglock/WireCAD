@@ -136,6 +136,12 @@ export function createStarterForBoard(boardKey: string, customName?: string): Ci
     arduino_pro_mini: { kind: 'arduino_pro_mini', pin: 'D13', gnd: 'GND', x: 6, y: 6, color: 'blue' },
     esp32_cam: { kind: 'esp32_cam', pin: 'GPIO4', gnd: 'GND', x: 6, y: 5, color: 'amber' },
     bbc_microbit: { kind: 'bbc_microbit', pin: 'P0', gnd: 'GND', x: 6, y: 6, color: 'red' },
+    flight_controller_f4: { kind: 'flight_controller_f4', pin: 'M1', gnd: 'GND1', x: 6, y: 5, color: 'amber' },
+    esp32_c6: { kind: 'esp32_c6', pin: 'IO8', gnd: 'GND', x: 6, y: 4, color: 'blue' },
+    arduino_giga_r1: { kind: 'arduino_giga_r1', pin: 'D13', gnd: 'GND1', x: 6, y: 6, color: 'blue' },
+    stm32_h743: { kind: 'stm32_h743', pin: 'PE3', gnd: 'GND', x: 6, y: 4, color: 'green' },
+    nrf52840_dk: { kind: 'nrf52840_dk', pin: 'P0_06', gnd: 'GND', x: 6, y: 5, color: 'blue' },
+    flight_controller_h7: { kind: 'flight_controller_h7', pin: 'M1', gnd: 'GND1', x: 6, y: 5, color: 'red' },
   };
 
   const cfg = configs[boardKey] ?? configs.arduino_nano;

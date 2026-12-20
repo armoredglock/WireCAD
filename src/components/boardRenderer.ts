@@ -1058,6 +1058,234 @@ export function drawMcuBoardDiagram(
     ctx.fillStyle = '#f8fafc';
     ctx.font = 'bold 9px Consolas, monospace';
     ctx.fillText(`F405 FC · ${refDes}`, cx, cy + 40);
+  } else if (kind === 'flight_controller_h7') {
+    // 30.5x30.5mm Carbon-Black & Crimson/Gold H743 Dual-IMU Flight Controller
+    ctx.fillStyle = '#0f131a';
+    ctx.strokeStyle = isSelected ? selStroke : '#f59e0b';
+    ctx.lineWidth = isSelected ? 2.4 : 1.6;
+    ctx.beginPath();
+    ctx.roundRect(px + 8, py + 6, pw - 16, ph - 12, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    for (const [mx, my] of [
+      [px + 20, py + 18],
+      [px + pw - 20, py + 18],
+      [px + 20, py + ph - 18],
+      [px + pw - 20, py + ph - 18],
+    ]) {
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0b0f14';
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Dual IMU chips
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px + 22, cy - 30, 14, 14);
+    ctx.fillRect(px + pw - 36, cy - 30, 14, 14);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(px + 22, cy - 30, 14, 14);
+    ctx.strokeRect(px + pw - 36, cy - 30, 14, 14);
+
+    // STM32H743 LQFP-100 IC
+    ctx.fillStyle = '#181c24';
+    ctx.fillRect(cx - 24, cy - 16, 48, 42);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 24, cy - 16, 48, 42);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 8px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('STM32H743', cx, cy + 8);
+
+    // USB-C port
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.roundRect(cx - 14, py + ph - 16, 28, 11, 3);
+    ctx.fill();
+
+    // Forward arrow
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(cx, py + 14);
+    ctx.lineTo(cx - 7, py + 26);
+    ctx.lineTo(cx + 7, py + 26);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 8.5px Consolas, monospace';
+    ctx.fillText(`H743 DUAL IMU · ${refDes}`, cx, cy + 40);
+  } else if (kind === 'esp32_c6') {
+    // Matte-Black ESP32-C6 DevKitC-1 with Brushed RF Shield & Dual USB-C
+    ctx.fillStyle = '#18181b';
+    ctx.strokeStyle = isSelected ? selStroke : '#475569';
+    ctx.lineWidth = isSelected ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px + 10, py + 6, pw - 20, ph - 12, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // PCB Antenna keepout + meandering trace
+    ctx.fillStyle = '#27272a';
+    ctx.fillRect(cx - 24, py + 10, 48, 22);
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, py + 26);
+    ctx.lineTo(cx - 16, py + 15);
+    ctx.lineTo(cx - 4, py + 15);
+    ctx.lineTo(cx - 4, py + 24);
+    ctx.lineTo(cx + 8, py + 24);
+    ctx.lineTo(cx + 8, py + 15);
+    ctx.lineTo(cx + 18, py + 15);
+    ctx.stroke();
+
+    // Brushed metallic RF shield
+    const rfGrad = ctx.createLinearGradient(cx - 24, py + 32, cx + 24, py + 76);
+    rfGrad.addColorStop(0, '#cbd5e1');
+    rfGrad.addColorStop(0.5, '#e2e8f0');
+    rfGrad.addColorStop(1, '#94a3b8');
+    ctx.fillStyle = rfGrad;
+    ctx.fillRect(cx - 24, py + 32, 48, 44);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 24, py + 32, 48, 44);
+    ctx.fillStyle = '#1e293b';
+    ctx.font = 'bold 8px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ESP32-C6', cx, py + 52);
+    ctx.font = '7px Consolas, monospace';
+    ctx.fillText('Wi-Fi 6', cx, py + 64);
+
+    // ENIG gold pin headers left/right
+    for (let i = 0; i < 8; i++) {
+      const hy = py + 24 + i * 16;
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.arc(px + 18, hy, 2.8, 0, Math.PI * 2);
+      ctx.arc(px + pw - 18, hy, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Dual USB-C at bottom
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.roundRect(cx - 12, py + ph - 16, 24, 11, 3);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 8.5px Consolas, monospace';
+    ctx.fillText(refDes, cx, cy + 44);
+  } else if (kind === 'arduino_giga_r1') {
+    // Classic Arduino Teal GIGA R1 WiFi (Mega form-factor)
+    ctx.fillStyle = '#006871';
+    ctx.strokeStyle = isSelected ? selStroke : '#14b8a6';
+    ctx.lineWidth = isSelected ? 2.4 : 1.6;
+    ctx.beginPath();
+    ctx.roundRect(px + 8, py + 6, pw - 16, ph - 12, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // USB-C & USB-A host ports on left edge
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(px + 4, py + 32, 16, 18);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(px + 4, py + 62, 18, 26);
+
+    // STM32H747XI BGA/LQFP + Murata WiFi module
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(cx - 24, cy - 22, 48, 48);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 24, cy - 22, 48, 48);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 8px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('STM32H747', cx, cy + 2);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(cx + 38, cy - 16, 30, 32);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '7px Consolas, monospace';
+    ctx.fillText('WiFi', cx + 53, cy + 2);
+
+    // Arduino silkscreen
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 10px Consolas, monospace';
+    ctx.fillText(`ARDUINO GIGA R1 · ${refDes}`, cx, py + 24);
+  } else if (kind === 'stm32_h743') {
+    // Deep-Navy STM32H743VIT6 Core Board with Gold Headers & QFP-100
+    ctx.fillStyle = '#172554';
+    ctx.strokeStyle = isSelected ? selStroke : '#60a5fa';
+    ctx.lineWidth = isSelected ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px + 10, py + 6, pw - 20, ph - 12, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rotated 45-deg LQFP-100 silhouette
+    ctx.save();
+    ctx.translate(cx, cy - 6);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-18, -18, 36, 36);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-18, -18, 36, 36);
+    ctx.restore();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 7.5px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('H743VIT6', cx, cy - 4);
+    ctx.fillText('480MHz', cx, cy + 6);
+
+    // USB-C & MicroSD slot hints
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.roundRect(cx - 12, py + ph - 16, 24, 11, 3);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 8.5px Consolas, monospace';
+    ctx.fillText(refDes, cx, cy + 44);
+  } else if (kind === 'nrf52840_dk') {
+    // Nordic Teal/Charcoal nRF52840 BLE 5.3 Pro-Micro Board
+    ctx.fillStyle = '#0f3d4c';
+    ctx.strokeStyle = isSelected ? selStroke : '#22d3ee';
+    ctx.lineWidth = isSelected ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px + 10, py + 6, pw - 20, ph - 12, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Ceramic chip antenna at top
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(cx - 14, py + 12, 28, 10);
+
+    // nRF52840 QFN-73 IC
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(cx - 16, cy - 12, 32, 32);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 16, cy - 12, 32, 32);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 7.5px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('nRF52840', cx, cy + 6);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.roundRect(cx - 12, py + ph - 16, 24, 11, 3);
+    ctx.fill();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = 'bold 8.5px Consolas, monospace';
+    ctx.fillText(`BLE 5.3 · ${refDes}`, cx, cy + 38);
   } else {
     // Fallback realistic MCU board artwork
     ctx.fillStyle = '#0f4c5c';

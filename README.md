@@ -3,11 +3,12 @@
   <h1>WireCAD</h1>
   <p>
     <strong>Schematic Capture · Multi-MCU Simulation · Drone &amp; Robotics · Dual-Layer PCB Studio</strong><br/>
-    100% free, offline desktop EDA &amp; circuit simulator powered by a lightweight Rust (Tauri v2) native shell — built by <a href="https://github.com/armoredglock">Sagnik Datta</a>.
+    100% free, ultra-lightweight (~1.8 MB installer, zero bundled Chromium) offline desktop EDA &amp; circuit simulator powered by a native <strong>Rust (Tauri v2)</strong> backend + hardware-accelerated Canvas engine — built by <a href="https://github.com/armoredglock">Sagnik Datta</a>.
   </p>
   <p>
     <a href="https://github.com/armoredglock/WireCAD/releases/latest"><img src="https://img.shields.io/github/v/release/armoredglock/WireCAD?label=Release&color=007acc" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-23262c" alt="Platforms" />
+    <img src="https://img.shields.io/badge/Shell-Rust%20(Tauri%20v2)%20~1.8MB-c2410c" alt="Rust Tauri v2" />
     <img src="https://img.shields.io/badge/Cost-100%25%20Free%20%26%20Offline-16a34a" alt="Free & Offline" />
   </p>
 </div>
@@ -48,15 +49,15 @@ Most hardware workflows split you across three tools — a browser simulator for
 ### PCB, 3D View & Pro Exports
 - **Project Hub & Workspace Studio** — Configure target board, firmware language (`.ino` / `.py` / `.c`), PCB dimensions, copper stackup (`1-Layer` / `2-Layer`), and schematic grid (`2.54 mm` / `1.27 mm`) from the Start Screen, then work in a clean docked CAD workspace with dark & light themes.
 - **Live-Mirrored Dual-Layer PCB & 3D View** — Schematic placements mirror directly into `.pcb` (`F.Cu` / `B.Cu`) with ratsnest, auto-routing, DRC, and an interactive **3D Isometric PCB View** with animated current flow.
-- **Exports** — **Gerber RS-274X + Excellon**, multi-page **Project PDF** (Schematic + PCB + Code), **Vector SVG (`.svg`)**, **SPICE (`.cir`)**, **KiCad (`.kicad_sch`)**, and **BOM (`.csv`)**.
+- **Exports** — **Gerber RS-274X + Excellon**, strict **Black & White Engineering PDF** (Realistic Schematic, **IEEE/ANSI Standard Schematic**, PCB Layout, and Firmware Source Listings), **Vector SVG (`.svg`)**, **SPICE (`.cir`)**, **KiCad (`.kicad_sch`)**, and **BOM (`.csv`)**.
 
 ---
 
-## Supported Boards (30+)
+## Supported Boards (36+)
 
-- **Arduino:** Uno R3, Uno R4 Minima & WiFi (Global & Made in India), Nano, Nano Every, Nano ESP32, Mega 2560, Leonardo, Pro Mini, Due, MKR WiFi 1010
-- **Espressif & Compact:** ESP32 DevKit v1, ESP32-S3, ESP32-C3, ESP32-CAM, ESP8266 NodeMCU, Seeed XIAO ESP32-C3
-- **Raspberry Pi, ARM & Flight:** Raspberry Pi Pico / Pico W / 4 / 5 / Zero 2 W, Teensy 4.1, STM32 Blue Pill / Black Pill / Nucleo-64, F405 Drone Flight Controller, BBC micro:bit, ATtiny85
+- **Arduino:** Uno R3, Uno R4 Minima & WiFi (Global & Made in India), GIGA R1 WiFi (`STM32H747`), Nano, Nano Every, Nano ESP32, Mega 2560, Leonardo, Pro Mini, Due, MKR WiFi 1010
+- **Espressif & Wireless:** ESP32 DevKit v1, ESP32-S3, ESP32-C3, ESP32-C6 (`Wi-Fi 6 / Zigbee`), ESP32-CAM, ESP8266 NodeMCU, Seeed XIAO ESP32-C3, Nordic nRF52840 (`BLE 5.3`)
+- **Raspberry Pi, ARM & Flight:** Raspberry Pi Pico / Pico W / 4 / 5 / Zero 2 W, Teensy 4.1, STM32 Blue Pill / Black Pill / Nucleo-64 / `STM32H743` Core (`480 MHz`), `F405` &amp; `H743` Drone Flight Controllers, BBC micro:bit, ATtiny85
 
 ---
 

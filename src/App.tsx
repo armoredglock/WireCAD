@@ -169,7 +169,12 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'stm32_bluepill',
       'stm32_blackpill',
       'stm32_nucleo',
+      'stm32_h743',
+      'arduino_giga_r1',
+      'esp32_c6',
+      'nrf52840_dk',
       'flight_controller_f4',
+      'flight_controller_h7',
       'bbc_microbit',
       'attiny85',
     ],
@@ -279,6 +284,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
     label: 'Drone & Flight',
     items: [
       'flight_controller_f4',
+      'flight_controller_h7',
       'pdb_drone',
       'lipo_3s',
       'esc_bldc',
@@ -375,6 +381,11 @@ const COMPONENT_ALIASES: Partial<Record<ComponentKind, string>> = {
   vl53l0x_tof: 'vl53l0x laser time of flight tof distance lidar i2c',
   lora_sx1278: 'lora sx1278 ra-02 433mhz long range spi radio',
   flight_controller_f4: 'f405 stm32 drone flight controller betaflight ardupilot fc',
+  flight_controller_h7: 'h743 stm32h743 dual imu drone flight controller betaflight ardupilot fc',
+  esp32_c6: 'esp32 c6 devkitc risc-v wifi 6 zigbee thread matter',
+  arduino_giga_r1: 'arduino giga r1 wifi stm32h747 dual core 480mhz',
+  stm32_h743: 'stm32 h743 stm32h743vit6 arm cortex m7 480mhz',
+  nrf52840_dk: 'nordic nrf52840 ble 5.3 bluetooth thread zigbee',
   bldc_motor: 'brushless dc motor 2300kv drone quadcopter propeller 3-phase',
   pdb_drone: 'pdb power distribution board 4-in-1 5v 12v bec drone',
   rc_receiver_ibus: 'rc receiver elrs sbus ibus flysky radio throttle quadcopter',
@@ -5028,7 +5039,7 @@ export function App() {
               </div>
               {(() => {
                 const droneParts = project.components.filter((c) =>
-                  ['flight_controller_f4', 'esc_bldc', 'bldc_motor', 'pdb_drone', 'lipo_3s'].includes(c.kind)
+                  ['flight_controller_f4', 'flight_controller_h7', 'esc_bldc', 'bldc_motor', 'pdb_drone', 'lipo_3s'].includes(c.kind)
                 );
                 if (droneParts.length === 0) return null;
                 const motors = project.components.filter((c) => c.kind === 'bldc_motor' || c.kind === 'esc_bldc');

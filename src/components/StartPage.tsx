@@ -56,6 +56,11 @@ export type BoardTemplateKey =
   | 'stm32_blackpill'
   | 'stm32_nucleo'
   | 'flight_controller_f4'
+  | 'flight_controller_h7'
+  | 'esp32_c6'
+  | 'arduino_giga_r1'
+  | 'stm32_h743'
+  | 'nrf52840_dk'
   | 'bbc_microbit'
   | 'attiny85'
   | 'blank';
@@ -98,6 +103,11 @@ const BOARD_OPTIONS: BoardOption[] = [
   { key: 'stm32_blackpill', name: 'STM32F411 Black Pill', mcu: 'Cortex-M4 · USB-C', voltage: '3.3V', defaultProjectName: 'STM32_BlackPill_v1' },
   { key: 'stm32_nucleo', name: 'STM32 Nucleo-64', mcu: 'STM32F4xx + ST-LINK · Arduino Headers', voltage: '3.3V', defaultProjectName: 'STM32_Nucleo64_v1' },
   { key: 'flight_controller_f4', name: 'F405 Drone Flight Controller', mcu: 'STM32F405 · 168 MHz · 30.5×30.5', voltage: '3.3V', defaultProjectName: 'Drone_FC_v1' },
+  { key: 'flight_controller_h7', name: 'H743 Drone Flight Controller', mcu: 'STM32H743 · Dual IMU · 480 MHz', voltage: '3.3V', defaultProjectName: 'Drone_H743_v1' },
+  { key: 'esp32_c6', name: 'ESP32-C6 DevKitC-1', mcu: 'RISC-V 160 MHz · Wi-Fi 6 / Zigbee', voltage: '3.3V', defaultProjectName: 'ESP32_C6_v1' },
+  { key: 'arduino_giga_r1', name: 'Arduino GIGA R1 WiFi', mcu: 'STM32H747XI Dual-Core · 480 MHz', voltage: '3.3V', defaultProjectName: 'Arduino_GIGA_v1' },
+  { key: 'stm32_h743', name: 'STM32H743VIT6 Core Board', mcu: 'ARM Cortex-M7 · 480 MHz · 2MB Flash', voltage: '3.3V', defaultProjectName: 'STM32H743_v1' },
+  { key: 'nrf52840_dk', name: 'Nordic nRF52840 Dev Board', mcu: 'Cortex-M4F · BLE 5.3 / Thread', voltage: '3.3V', defaultProjectName: 'nRF52840_BLE_v1' },
   { key: 'bbc_microbit', name: 'BBC micro:bit v2', mcu: 'nRF52833 · 5x5 LED Matrix', voltage: '3.3V', defaultProjectName: 'MicroBit_v1' },
   { key: 'attiny85', name: 'ATtiny85', mcu: '8-Pin AVR · 8 MHz', voltage: '5V', defaultProjectName: 'ATtiny85_Mini_v1' },
   { key: 'blank', name: 'No Board (Blank Workspace)', mcu: 'Add boards later via +', voltage: 'Custom', defaultProjectName: 'Custom_Board_v1' },

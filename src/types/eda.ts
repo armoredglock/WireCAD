@@ -36,6 +36,11 @@ export type ComponentKind =
   | 'seeed_xiao_esp32c3'
   | 'arduino_mkr_wifi1010'
   | 'flight_controller_f4'
+  | 'esp32_c6'
+  | 'arduino_giga_r1'
+  | 'stm32_h743'
+  | 'nrf52840_dk'
+  | 'flight_controller_h7'
   // Passives & Semiconductors (TinyCAD)
   | 'resistor'
   | 'capacitor'
