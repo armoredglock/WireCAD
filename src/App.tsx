@@ -2904,7 +2904,7 @@ export function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-                WireCAD v2.0.2
+                WireCAD v2.0.3
               </div>
               <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                 Schematic Capture, Multi-MCU Simulation &amp; Dual-Layer PCB Studio

@@ -92,6 +92,7 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
 
   const [pan, setPan] = useState<Point>({ x: 80, y: 50 });
   const [zoom, setZoom] = useState<number>(1.15);
+  const pinchRef = useRef<{ dist: number; midX: number; midY: number } | null>(null);
   const [hoverMm, setHoverMm] = useState<Point>({ x: 0, y: 0 });
   const [panning, setPanning] = useState<{ startX: number; startY: number; origPan: Point } | null>(
     null
@@ -639,23 +640,64 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
-    if (e.shiftKey) {
+    if (e.ctrlKey || e.metaKey) {
+      // Trackpad pinch-to-zoom (and Ctrl/Cmd + wheel)
+      const rect = canvasRef.current!.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = Math.max(0.8, Math.min(1.25, Math.pow(1.012, -e.deltaY)));
+      const nextZoom = Math.min(4.0, Math.max(0.25, zoom * factor));
+      setPan({
+        x: mx - ((mx - pan.x) / zoom) * nextZoom,
+        y: my - ((my - pan.y) / zoom) * nextZoom,
+      });
+      setZoom(nextZoom);
+    } else {
+      // Two-finger trackpad scroll / wheel pan
       setPan((p) => ({
-        x: p.x - e.deltaY * 0.6,
-        y: p.y - e.deltaX * 0.6,
+        x: p.x - (e.shiftKey ? e.deltaY : e.deltaX) * 0.75,
+        y: p.y - (e.shiftKey ? 0 : e.deltaY) * 0.75,
       }));
-      return;
     }
-    const rect = canvasRef.current!.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    const nextZoom = Math.min(4.0, Math.max(0.25, zoom * factor));
-    setPan({
-      x: mx - ((mx - pan.x) / zoom) * nextZoom,
-      y: my - ((my - pan.y) / zoom) * nextZoom,
-    });
-    setZoom(nextZoom);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (e.touches.length === 2) {
+      const rect = canvasRef.current!.getBoundingClientRect();
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      pinchRef.current = {
+        dist: Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY),
+        midX: (t0.clientX + t1.clientX) / 2 - rect.left,
+        midY: (t0.clientY + t1.clientY) / 2 - rect.top,
+      };
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (e.touches.length === 2 && pinchRef.current) {
+      e.preventDefault();
+      const rect = canvasRef.current!.getBoundingClientRect();
+      const t0 = e.touches[0];
+      const t1 = e.touches[1];
+      const distNow = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      const midX = (t0.clientX + t1.clientX) / 2 - rect.left;
+      const midY = (t0.clientY + t1.clientY) / 2 - rect.top;
+      if (pinchRef.current.dist > 5) {
+        const scale = distNow / pinchRef.current.dist;
+        const nextZoom = Math.min(4.0, Math.max(0.25, zoom * scale));
+        setPan((prev) => ({
+          x: midX - ((pinchRef.current!.midX - prev.x) / zoom) * nextZoom,
+          y: midY - ((pinchRef.current!.midY - prev.y) / zoom) * nextZoom,
+        }));
+        setZoom(nextZoom);
+      }
+      pinchRef.current = { dist: distNow, midX, midY };
+    }
+  };
+
+  const handleTouchEnd = () => {
+    pinchRef.current = null;
   };
 
   return (
@@ -667,8 +709,11 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
         onMouseUp={handleMouseUp}
         onDoubleClick={handleDoubleClick}
         onWheel={handleWheel}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         onContextMenu={(e) => e.preventDefault()}
-        style={{ cursor: panning ? 'grabbing' : undefined }}
+        style={{ cursor: panning ? 'grabbing' : undefined, touchAction: 'none' }}
         className="block w-full h-full cursor-crosshair"
       />
     </div>

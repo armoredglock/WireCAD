@@ -1,7 +1,7 @@
 {
   "name": "wirecad",
   "private": true,
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "Cross-platform PCB design, schematic capture, and multi-MCU circuit simulator",
   "author": "WireCAD <support@wirecad.dev>",
   "type": "module",

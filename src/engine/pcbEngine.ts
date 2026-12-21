@@ -444,38 +444,112 @@ export function autoRouteRatsnest(
 ): PcbTrace[] {
   const created: PcbTrace[] = [];
   const baseIdx = existingTraces.length;
+  const clearance = Math.max(1.4, widthMm * 3.5);
+
+  // Track occupied horizontal (F.Cu) and vertical (B.Cu) channel intervals per net
+  const hSegs: Array<{ y: number; x0: number; x1: number; net: string }> = [];
+  const vSegs: Array<{ x: number; y0: number; y1: number; net: string }> = [];
+
+  for (const tr of existingTraces) {
+    for (let i = 0; i < tr.points.length - 1; i++) {
+      const a = tr.points[i];
+      const b = tr.points[i + 1];
+      if (Math.abs(a.y - b.y) < 0.1) {
+        hSegs.push({ y: a.y, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), net: tr.netName });
+      }
+      if (Math.abs(a.x - b.x) < 0.1) {
+        vSegs.push({ x: a.x, y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y), net: tr.netName });
+      }
+    }
+  }
+
+  const hCollides = (y: number, x0: number, x1: number, net: string) =>
+    hSegs.some(
+      (s) =>
+        s.net !== net &&
+        Math.abs(s.y - y) < clearance &&
+        Math.min(x1, s.x1) > Math.max(x0, s.x0) - clearance * 0.5
+    );
+
+  const vCollides = (x: number, y0: number, y1: number, net: string) =>
+    vSegs.some(
+      (s) =>
+        s.net !== net &&
+        Math.abs(s.x - x) < clearance &&
+        Math.min(y1, s.y1) > Math.max(y0, s.y0) - clearance * 0.5
+    );
+
+  const pickFreeY = (prefY: number, x0: number, x1: number, net: string) => {
+    if (!hCollides(prefY, x0, x1, net)) return prefY;
+    for (let k = 1; k <= 12; k++) {
+      const up = prefY - k * clearance;
+      if (up > 2 && !hCollides(up, x0, x1, net)) return up;
+      const dn = prefY + k * clearance;
+      if (!hCollides(dn, x0, x1, net)) return dn;
+    }
+    return prefY;
+  };
+
+  const pickFreeX = (prefX: number, y0: number, y1: number, net: string) => {
+    if (!vCollides(prefX, y0, y1, net)) return prefX;
+    for (let k = 1; k <= 12; k++) {
+      const lf = prefX - k * clearance;
+      if (lf > 2 && !vCollides(lf, y0, y1, net)) return lf;
+      const rt = prefX + k * clearance;
+      if (!vCollides(rt, y0, y1, net)) return rt;
+    }
+    return prefX;
+  };
 
   ratsnest.forEach((line, idx) => {
     const { from, to, netName } = line;
     const dx = Math.abs(to.x - from.x);
     const dy = Math.abs(to.y - from.y);
     const idBase = `auto_${Date.now().toString(36)}_${baseIdx + idx}`;
+    const minX = Math.min(from.x, to.x);
+    const maxX = Math.max(from.x, to.x);
+    const minY = Math.min(from.y, to.y);
+    const maxY = Math.max(from.y, to.y);
 
-    if (dx < 0.05 || dy < 0.05) {
-      created.push({
-        id: idBase,
-        netName,
-        layer: idx % 2 === 0 ? 'F.Cu' : 'B.Cu',
-        widthMm,
-        points: [from, to],
-      });
+    if (dx < 0.05) {
+      const cx = pickFreeX(from.x, minY, maxY, netName);
+      if (Math.abs(cx - from.x) < 0.05) {
+        vSegs.push({ x: from.x, y0: minY, y1: maxY, net: netName });
+        created.push({ id: idBase, netName, layer: 'B.Cu', widthMm, points: [from, to] });
+      } else {
+        const p1 = { x: cx, y: from.y };
+        const p2 = { x: cx, y: to.y };
+        vSegs.push({ x: cx, y0: minY, y1: maxY, net: netName });
+        created.push({ id: `${idBase}_z`, netName, layer: 'B.Cu', widthMm, points: [from, p1, p2, to] });
+      }
+    } else if (dy < 0.05) {
+      const cy = pickFreeY(from.y, minX, maxX, netName);
+      if (Math.abs(cy - from.y) < 0.05) {
+        hSegs.push({ y: from.y, x0: minX, x1: maxX, net: netName });
+        created.push({ id: idBase, netName, layer: 'F.Cu', widthMm, points: [from, to] });
+      } else {
+        const p1 = { x: from.x, y: cy };
+        const p2 = { x: to.x, y: cy };
+        hSegs.push({ y: cy, x0: minX, x1: maxX, net: netName });
+        created.push({ id: `${idBase}_z`, netName, layer: 'F.Cu', widthMm, points: [from, p1, p2, to] });
+      }
     } else {
-      // Manhattan 2-layer style: F.Cu horizontal, B.Cu vertical via corner
-      const corner = { x: to.x, y: from.y };
-      created.push({
-        id: `${idBase}_h`,
-        netName,
-        layer: 'F.Cu',
-        widthMm,
-        points: [from, corner],
-      });
-      created.push({
-        id: `${idBase}_v`,
-        netName,
-        layer: 'B.Cu',
-        widthMm,
-        points: [corner, to],
-      });
+      // Non-overlapping Manhattan dogleg: pick free Y channel on F.Cu and free X on B.Cu
+      const chY = pickFreeY(from.y, minX, maxX, netName);
+      const chX = pickFreeX(to.x, Math.min(chY, to.y), Math.max(chY, to.y), netName);
+      const hPts: Point[] =
+        Math.abs(chY - from.y) < 0.05
+          ? [from, { x: chX, y: chY }]
+          : [from, { x: from.x, y: chY }, { x: chX, y: chY }];
+      const vPts: Point[] =
+        Math.abs(chX - to.x) < 0.05
+          ? [{ x: chX, y: chY }, to]
+          : [{ x: chX, y: chY }, { x: chX, y: to.y }, to];
+
+      hSegs.push({ y: chY, x0: minX, x1: maxX, net: netName });
+      vSegs.push({ x: chX, y0: Math.min(chY, to.y), y1: Math.max(chY, to.y), net: netName });
+      created.push({ id: `${idBase}_h`, netName, layer: 'F.Cu', widthMm, points: hPts });
+      created.push({ id: `${idBase}_v`, netName, layer: 'B.Cu', widthMm, points: vPts });
     }
   });
 

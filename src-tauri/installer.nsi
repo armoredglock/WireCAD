@@ -1,7 +1,7 @@
 !include "MUI2.nsh"
 
-Name "WireCAD 2.0.2"
-OutFile "..\release\WireCAD-2.0.2-win-x64-Setup.exe"
+Name "WireCAD 2.0.3"
+OutFile "..\release\WireCAD-2.0.3-win-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\WireCAD"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -36,7 +36,7 @@ Section "WireCAD"
   CreateShortcut "$SMPROGRAMS\WireCAD\Uninstall WireCAD.lnk" "$INSTDIR\Uninstall.exe"
 
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "DisplayName" "WireCAD"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "DisplayVersion" "2.0.2"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "DisplayVersion" "2.0.3"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "Publisher" "Sagnik Datta"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "DisplayIcon" "$INSTDIR\WireCAD.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\WireCAD" "UninstallString" '"$INSTDIR\Uninstall.exe"'
