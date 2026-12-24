@@ -1536,6 +1536,54 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       ctx.textBaseline = 'alphabetic';
     }
 
+    // Breadboard Strip Continuity Highlighting
+    if (interactive && hoveredPin) {
+      const hoveredComp = components.find((c) => c.id === hoveredPin.componentId);
+      if (
+        hoveredComp &&
+        (hoveredComp.kind === 'breadboard' ||
+          hoveredComp.kind === 'breadboard_half' ||
+          hoveredComp.kind === 'breadboard_mini')
+      ) {
+        const groupKey = (pid: string) =>
+          /^(TP|TN|BP|BN)/.test(pid) ? pid.slice(0, 2) : pid.replace(/[AB]$/, '');
+        const targetGroup = groupKey(hoveredPin.pinId);
+        const bbDef = COMPONENT_LIBRARY[hoveredComp.kind];
+        const connectedPts = bbDef.pins
+          .filter((p) => groupKey(p.id) === targetGroup)
+          .map((p) => {
+            const wp = getPinWorldGridPos(hoveredComp, p.id);
+            return wp ? { x: wp.x * GRID_PX, y: wp.y * GRID_PX } : null;
+          })
+          .filter((pt): pt is Point => Boolean(pt));
+
+        if (connectedPts.length > 1) {
+          ctx.save();
+          const xs = connectedPts.map((p) => p.x);
+          const ys = connectedPts.map((p) => p.y);
+          const minPx = Math.min(...xs) - 7;
+          const maxPx = Math.max(...xs) + 7;
+          const minPy = Math.min(...ys) - 7;
+          const maxPy = Math.max(...ys) + 7;
+          ctx.fillStyle = 'rgba(34, 197, 94, 0.16)';
+          ctx.strokeStyle = 'rgba(34, 197, 94, 0.85)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.roundRect(minPx, minPy, maxPx - minPx, maxPy - minPy, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#22c55e';
+          for (const pt of connectedPts) {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 4.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
     // Magnetic pin snap target ring (world space)
     if (interactive && hoveredPin) {
       const hx = hoveredPin.pos.x * GRID_PX;

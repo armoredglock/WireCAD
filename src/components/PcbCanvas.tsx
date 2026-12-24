@@ -38,6 +38,7 @@ interface PcbCanvasProps {
   onOpenProperties?: () => void;
   captureRef?: React.MutableRefObject<(() => string) | null>;
   onViewportChange?: (vp: { panX: number; panY: number; zoom: number; canvasW: number; canvasH: number }) => void;
+  focusTarget?: { xMm: number; yMm: number; seq: number } | null;
 }
 
 export const PcbCanvas: React.FC<PcbCanvasProps> = ({
@@ -60,6 +61,7 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
   onOpenProperties,
   captureRef,
   onViewportChange,
+  focusTarget,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -103,6 +105,8 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
     offsetY: number;
   } | null>(null);
   const [traceDraft, setTraceDraft] = useState<{ netName: string; points: Point[] } | null>(null);
+  const [hoveredTrace, setHoveredTrace] = useState<PcbTrace | null>(null);
+  const [drcHighlight, setDrcHighlight] = useState<{ xMm: number; yMm: number } | null>(null);
 
   const pinToNet = new Map<string, string>();
   for (const n of nets) {
@@ -141,6 +145,22 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
       setPan({ x: 80, y: 50 });
     }
   }, [zoomAction]);
+
+  useEffect(() => {
+    if (!focusTarget || !containerRef.current) return;
+    const w = containerRef.current.clientWidth;
+    const h = containerRef.current.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    const nextZoom = Math.max(zoom, 1.75);
+    setZoom(nextZoom);
+    setPan({
+      x: w / 2 - focusTarget.xMm * MM_TO_PX * nextZoom,
+      y: h / 2 - focusTarget.yMm * MM_TO_PX * nextZoom,
+    });
+    setDrcHighlight({ xMm: focusTarget.xMm, yMm: focusTarget.yMm });
+    const timer = window.setTimeout(() => setDrcHighlight(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [focusTarget]);
 
   const renderPcbScene = (
     ctx: CanvasRenderingContext2D,
@@ -431,6 +451,20 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
       ctx.stroke();
     }
 
+    if (interactive && drcHighlight) {
+      ctx.save();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.arc(drcHighlight.xMm, drcHighlight.yMm, 4.2, 0, Math.PI * 2);
+      ctx.moveTo(drcHighlight.xMm - 6, drcHighlight.yMm);
+      ctx.lineTo(drcHighlight.xMm + 6, drcHighlight.yMm);
+      ctx.moveTo(drcHighlight.xMm, drcHighlight.yMm - 6);
+      ctx.lineTo(drcHighlight.xMm, drcHighlight.yMm + 6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.restore();
 
     if (interactive) {
@@ -606,7 +640,29 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
         pt.x - draggingFp.offsetX,
         pt.y - draggingFp.offsetY
       );
+      return;
     }
+
+    // Trace hover detection for length / resistance / ampacity HUD
+    let hitTrace: PcbTrace | null = null;
+    for (const tr of traces) {
+      for (let i = 0; i < tr.points.length - 1; i++) {
+        const a = tr.points[i];
+        const b = tr.points[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len2 = dx * dx + dy * dy;
+        const t = len2 > 0 ? Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / len2)) : 0;
+        const px = a.x + t * dx;
+        const py = a.y + t * dy;
+        if (Math.hypot(pt.x - px, pt.y - py) <= Math.max(1.0, tr.widthMm * 2)) {
+          hitTrace = tr;
+          break;
+        }
+      }
+      if (hitTrace) break;
+    }
+    setHoveredTrace(hitTrace);
   };
 
   const handleMouseUp = () => {
@@ -716,6 +772,48 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
         style={{ cursor: panning ? 'grabbing' : undefined, touchAction: 'none' }}
         className="block w-full h-full cursor-crosshair"
       />
+      {hoveredTrace && (() => {
+        let lenMm = 0;
+        for (let i = 0; i < hoveredTrace.points.length - 1; i++) {
+          const a = hoveredTrace.points[i];
+          const b = hoveredTrace.points[i + 1];
+          lenMm += Math.hypot(b.x - a.x, b.y - a.y);
+        }
+        // 1oz (35um) copper: R = 0.0172 * L / (W * 0.035) Ohms
+        const rMilliOhms = (0.0172 * lenMm) / Math.max(0.05, hoveredTrace.widthMm * 0.035) * 1000;
+        // IPC-2221 external layer 10C rise: I = 0.048 * 10^0.44 * area_mil2^0.725
+        const areaMil2 = (hoveredTrace.widthMm * 39.37) * 1.378;
+        const maxAmps = 0.048 * Math.pow(10, 0.44) * Math.pow(Math.max(1, areaMil2), 0.725);
+        return (
+          <div
+            style={{
+              position: 'absolute',
+              right: 12,
+              bottom: 12,
+              zIndex: 25,
+              pointerEvents: 'none',
+              padding: '5px 9px',
+              borderRadius: 'var(--ui-radius, 2px)',
+              background: 'var(--bg-header)',
+              border: '1px solid var(--border)',
+              fontFamily: 'var(--mono)',
+              fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+              color: 'var(--text-bright)',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <strong style={{ color: 'var(--accent)' }}>{hoveredTrace.netName}</strong>
+            <span>{hoveredTrace.layer}</span>
+            <span>L: {lenMm.toFixed(1)} mm</span>
+            <span>W: {hoveredTrace.widthMm.toFixed(2)} mm</span>
+            <span>{rMilliOhms.toFixed(1)} mΩ</span>
+            <span>~{maxAmps.toFixed(2)} A</span>
+          </div>
+        );
+      })()}
     </div>
   );
 };

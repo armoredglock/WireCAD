@@ -532,6 +532,7 @@ export function App() {
   const pcbCaptureRef = useRef<(() => string) | null>(null);
   const [schViewport, setSchViewport] = useState({ panX: 64, panY: 44, zoom: 1, canvasW: 900, canvasH: 600 });
   const [pcbViewport, setPcbViewport] = useState({ panX: 80, panY: 50, zoom: 1.15, canvasW: 900, canvasH: 600 });
+  const [pcbFocusTarget, setPcbFocusTarget] = useState<{ xMm: number; yMm: number; seq: number } | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [bomOpen, setBomOpen] = useState(false);
@@ -5146,6 +5147,7 @@ export function App() {
                     onOpenProperties={() => setOpenRightPanels((p) => ({ ...p, properties: true }))}
                     captureRef={pcbCaptureRef}
                     onViewportChange={setPcbViewport}
+                    focusTarget={pcbFocusTarget}
                   />
                 )}
               </div>
@@ -6828,13 +6830,26 @@ export function App() {
                     {drcViolations.slice(0, 12).map((v, idx) => (
                       <div
                         key={idx}
+                        onClick={() => {
+                          if (v.xMm !== undefined && v.yMm !== undefined) {
+                            setViewMode('pcb');
+                            setPcb3D(false);
+                            setPcbFocusTarget((prev) => ({
+                              xMm: v.xMm!,
+                              yMm: v.yMm!,
+                              seq: (prev?.seq ?? 0) + 1,
+                            }));
+                          }
+                        }}
+                        title={v.xMm !== undefined ? 'Click to locate on PCB' : undefined}
                         style={{
                           fontSize: 'calc(11px * var(--ui-font-scale, 1))',
                           padding: '5px 7px',
-                          borderRadius: 4,
+                          borderRadius: 'var(--ui-radius, 2px)',
                           background: 'var(--bg-header)',
                           border: '1px solid var(--danger)',
                           color: 'var(--text)',
+                          cursor: v.xMm !== undefined ? 'pointer' : 'default',
                         }}
                       >
                         {v.message}
