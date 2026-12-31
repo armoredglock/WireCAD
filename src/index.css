@@ -244,11 +244,14 @@ textarea:focus-visible {
   top: calc(100% + 2px);
   left: 0;
   min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   background: var(--bg-header);
   border: 1px solid var(--border);
   border-radius: var(--ui-radius, 2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
-  padding: 3px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  padding: 4px;
   z-index: 120;
   animation: fadeSlideUp 0.1s ease;
 }
@@ -265,14 +268,15 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   text-align: left;
   cursor: pointer;
-  transition: background 0.08s ease;
+  transition: background 0.08s ease, color 0.08s ease;
 }
 
 .cad-menu-action:hover {
   background: var(--bg-active);
-  color: var(--accent);
+  color: var(--text-bright);
 }
 
 .cad-menu-action:disabled {

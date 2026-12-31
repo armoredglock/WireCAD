@@ -4479,37 +4479,42 @@ export function App() {
                       right: simDropdownPos.right,
                       left: 'auto',
                       top: simDropdownPos.top,
-                      minWidth: 235,
+                      minWidth: 220,
                       zIndex: 300,
                     }}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div style={{ padding: '4px 10px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)' }}>
-                      Simulation Target
+                    <div style={{ padding: '4px 9px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)' }}>
+                      Simulation Mode
                     </div>
                     {(
                       [
-                        { id: 'virtual', label: 'Virtual Simulation' },
-                        { id: 'hardware', label: 'Real Hardware (USB)' },
-                        { id: 'both', label: 'Virtual + Real Hardware' },
+                        { id: 'virtual', label: 'Virtual Simulation', hint: 'Canvas' },
+                        { id: 'hardware', label: 'Real Hardware (USB)', hint: 'Flash' },
+                        { id: 'both', label: 'Virtual + Hardware', hint: 'Sync' },
                       ] as const
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        className="cad-menu-option"
-                        onClick={() => {
-                          setSimTargetMode(m.id);
-                          setSimDropdownOpen(false);
-                        }}
-                      >
-                        <span>{simTargetMode === m.id ? '✓ ' : '   '}{m.label}</span>
-                      </button>
-                    ))}
-                    {connList.length > 0 && (
+                    ).map((m) => {
+                      const active = simTargetMode === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          className="cad-menu-action"
+                          style={active ? { background: 'var(--bg-active)', color: 'var(--text-bright)', fontWeight: 600 } : undefined}
+                          onClick={() => {
+                            setSimTargetMode(m.id);
+                            setSimDropdownOpen(false);
+                          }}
+                        >
+                          <span>{active ? '✓ ' : ''}{m.label}</span>
+                          <span className="cad-shortcut">{m.hint}</span>
+                        </button>
+                      );
+                    })}
+                    {connList.length > 1 && (
                       <>
                         <div className="cad-menu-sep" />
-                        <div style={{ padding: '4px 10px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)' }}>
-                          Connected Boards ({connList.length})
+                        <div style={{ padding: '4px 9px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)' }}>
+                          Target Device ({connList.length})
                         </div>
                         {connList.map((conn) => {
                           const mcu = conn.boardId
@@ -4518,7 +4523,7 @@ export function App() {
                           return (
                             <button
                               key={conn.port}
-                              className="cad-menu-option"
+                              className="cad-menu-action"
                               onClick={() => {
                                 setSimDropdownOpen(false);
                                 setSimTargetMode('hardware');
@@ -4529,32 +4534,16 @@ export function App() {
                             </button>
                           );
                         })}
-                        {connList.length > 1 && (
-                          <button
-                            className="cad-menu-option"
-                            onClick={() => {
-                              setSimDropdownOpen(false);
-                              setSimTargetMode('hardware');
-                              runHardware(undefined, false);
-                            }}
-                          >
-                            <span>Flash &amp; Run All ({connList.length} Boards)</span>
-                          </button>
-                        )}
-                      </>
-                    )}
-                    {isActive && (
-                      <>
-                        <div className="cad-menu-sep" />
                         <button
-                          className="cad-menu-option"
-                          style={{ color: 'var(--red)' }}
+                          className="cad-menu-action"
                           onClick={() => {
                             setSimDropdownOpen(false);
-                            handleStopAll();
+                            setSimTargetMode('hardware');
+                            runHardware(undefined, false);
                           }}
                         >
-                          <span>Stop Active Simulation / Hardware</span>
+                          <span>Flash &amp; Run All Boards</span>
+                          <span className="cad-shortcut">{connList.length}</span>
                         </button>
                       </>
                     )}
