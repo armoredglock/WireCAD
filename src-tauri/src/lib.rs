@@ -9,6 +9,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 static ALLOW_CLOSE: AtomicBool = AtomicBool::new(false);
+static SERIAL_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SerialPortInfo {
+    pub port: String,
+    pub description: String,
+    pub is_bluetooth: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -734,6 +743,228 @@ fn cad_download_and_install_update(app: AppHandle, download_url: String) -> Inst
 }
 
 #[tauri::command]
+fn cad_list_serial_ports() -> Vec<SerialPortInfo> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        let ps = r#"
+$ports = [System.IO.Ports.SerialPort]::getportnames() | Sort-Object -Unique
+$pnp = @{}
+try {
+  Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\(COM\d+\)' } | ForEach-Object {
+    if ($_.Name -match '\((COM\d+)\)') {
+      $pnp[$matches[1]] = [pscustomobject]@{ Name = $_.Name; PnpId = [string]$_.PNPDeviceID }
+    }
+  }
+} catch {}
+$out = foreach ($p in $ports) {
+  $info = $pnp[$p]
+  $desc = if ($info) { $info.Name } else { "Serial Port ($p)" }
+  $pnpId = if ($info) { $info.PnpId } else { "" }
+  $isBt = ($desc -match 'Bluetooth|Wireless|Buds|Headset|Audio') -or ($pnpId -match 'BTHENUM|BTH')
+  [pscustomobject]@{ port = $p; description = $desc; isBluetooth = [bool]$isBt }
+}
+@($out) | ConvertTo-Json -Compress
+"#;
+        if let Ok(output) = Command::new("powershell")
+            .creation_flags(CREATE_NO_WINDOW)
+            .args(["-NoProfile", "-Command", ps])
+            .output()
+        {
+            let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if !text.is_empty() && text != "null" {
+                if text.starts_with('[') {
+                    if let Ok(mut list) = serde_json::from_str::<Vec<SerialPortInfo>>(&text) {
+                        list.sort_by_key(|p| (p.is_bluetooth, p.port.clone()));
+                        return list;
+                    }
+                } else if text.starts_with('{') {
+                    if let Ok(single) = serde_json::from_str::<SerialPortInfo>(&text) {
+                        return vec![single];
+                    }
+                }
+            }
+        }
+    }
+    Vec::new()
+}
+
+#[tauri::command]
+fn cad_disconnect_serial_port() {
+    SERIAL_ACTIVE.store(false, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn cad_connect_serial_port(app: AppHandle, port_name: String, baud_rate: u32) -> Result<(), String> {
+    SERIAL_ACTIVE.store(false, Ordering::SeqCst);
+    std::thread::sleep(std::time::Duration::from_millis(80));
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::ffi::OsStr;
+        use std::os::windows::ffi::OsStrExt;
+
+        #[repr(C)]
+        struct DCB {
+            dcb_length: u32,
+            baud_rate: u32,
+            flags: u32,
+            w_reserved: u16,
+            x_on_lim: u16,
+            x_off_lim: u16,
+            byte_size: u8,
+            parity: u8,
+            stop_bits: u8,
+            x_on_char: i8,
+            x_off_char: i8,
+            error_char: i8,
+            eof_char: i8,
+            evt_char: i8,
+            w_reserved1: u16,
+        }
+
+        #[repr(C)]
+        struct COMMTIMEOUTS {
+            read_interval_timeout: u32,
+            read_total_timeout_multiplier: u32,
+            read_total_timeout_constant: u32,
+            write_total_timeout_multiplier: u32,
+            write_total_timeout_constant: u32,
+        }
+
+        extern "system" {
+            fn CreateFileW(
+                lp_file_name: *const u16,
+                dw_desired_access: u32,
+                dw_share_mode: u32,
+                lp_security_attributes: *mut core::ffi::c_void,
+                dw_creation_disposition: u32,
+                dw_flags_and_attributes: u32,
+                h_template_file: isize,
+            ) -> isize;
+            fn GetCommState(h_file: isize, lp_dcb: *mut DCB) -> i32;
+            fn SetCommState(h_file: isize, lp_dcb: *const DCB) -> i32;
+            fn SetCommTimeouts(h_file: isize, lp_comm_timeouts: *const COMMTIMEOUTS) -> i32;
+            fn ReadFile(
+                h_file: isize,
+                lp_buffer: *mut u8,
+                n_number_of_bytes_to_read: u32,
+                lp_number_of_bytes_read: *mut u32,
+                lp_overlapped: *mut core::ffi::c_void,
+            ) -> i32;
+            fn CloseHandle(h_object: isize) -> i32;
+        }
+
+        const GENERIC_READ_WRITE: u32 = 0x8000_0000 | 0x4000_0000;
+        const OPEN_EXISTING: u32 = 3;
+        const INVALID_HANDLE: isize = -1;
+
+        let dev_path = if port_name.starts_with(r"\\.\") {
+            port_name.clone()
+        } else {
+            format!(r"\\.\{}", port_name.trim())
+        };
+        let wide: Vec<u16> = OsStr::new(&dev_path).encode_wide().chain(Some(0)).collect();
+        let handle = unsafe {
+            CreateFileW(
+                wide.as_ptr(),
+                GENERIC_READ_WRITE,
+                0,
+                core::ptr::null_mut(),
+                OPEN_EXISTING,
+                0,
+                0,
+            )
+        };
+        if handle == INVALID_HANDLE {
+            return Err(format!("Could not open {} (busy or unavailable).", port_name));
+        }
+
+        let mut dcb: DCB = unsafe { core::mem::zeroed() };
+        dcb.dcb_length = core::mem::size_of::<DCB>() as u32;
+        if unsafe { GetCommState(handle, &mut dcb) } == 0 {
+            unsafe { CloseHandle(handle) };
+            return Err(format!("Failed to read port configuration for {}.", port_name));
+        }
+        dcb.baud_rate = baud_rate;
+        dcb.byte_size = 8;
+        dcb.parity = 0;
+        dcb.stop_bits = 0;
+        // fBinary = 1 (bit 0), fDtrControl = 1 (bit 4), fRtsControl = 1 (bit 12)
+        dcb.flags = (dcb.flags & !((0b11 << 4) | (0b11 << 12))) | 0b1 | (1 << 4) | (1 << 12);
+        if unsafe { SetCommState(handle, &dcb) } == 0 {
+            unsafe { CloseHandle(handle) };
+            return Err(format!("Failed to apply {} baud on {}.", baud_rate, port_name));
+        }
+
+        let timeouts = COMMTIMEOUTS {
+            read_interval_timeout: 20,
+            read_total_timeout_multiplier: 0,
+            read_total_timeout_constant: 60,
+            write_total_timeout_multiplier: 0,
+            write_total_timeout_constant: 100,
+        };
+        unsafe { SetCommTimeouts(handle, &timeouts) };
+
+        SERIAL_ACTIVE.store(true, Ordering::SeqCst);
+        std::thread::spawn(move || {
+            let mut buf = [0u8; 512];
+            let mut line_acc = String::new();
+            while SERIAL_ACTIVE.load(Ordering::SeqCst) {
+                let mut read_bytes: u32 = 0;
+                let ok = unsafe {
+                    ReadFile(
+                        handle,
+                        buf.as_mut_ptr(),
+                        buf.len() as u32,
+                        &mut read_bytes,
+                        core::ptr::null_mut(),
+                    )
+                };
+                if ok == 0 {
+                    let _ = app.emit("cad:serial-error", "USB device disconnected.");
+                    break;
+                }
+                if read_bytes > 0 {
+                    let chunk = String::from_utf8_lossy(&buf[..read_bytes as usize]);
+                    line_acc.push_str(&chunk);
+                    while let Some(pos) = line_acc.find('\n') {
+                        let line = line_acc[..pos].trim_end_matches('\r').to_string();
+                        line_acc.drain(..=pos);
+                        if !line.is_empty() {
+                            let _ = app.emit("cad:serial-data", line);
+                        }
+                    }
+                    if line_acc.len() > 240 {
+                        let flush = line_acc.trim().to_string();
+                        line_acc.clear();
+                        if !flush.is_empty() {
+                            let _ = app.emit("cad:serial-data", flush);
+                        }
+                    }
+                } else if !line_acc.is_empty() {
+                    let flush = line_acc.trim().to_string();
+                    line_acc.clear();
+                    if !flush.is_empty() {
+                        let _ = app.emit("cad:serial-data", flush);
+                    }
+                }
+            }
+            unsafe { CloseHandle(handle) };
+        });
+
+        return Ok(());
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, port_name, baud_rate);
+        Err("Native serial reader is currently implemented for Windows; use WebSerial or external flasher.".to_string())
+    }
+}
+
+#[tauri::command]
 fn cad_confirm_close(app: AppHandle) {
     ALLOW_CLOSE.store(true, Ordering::SeqCst);
     app.exit(0);
@@ -764,6 +995,9 @@ pub fn run() {
             cad_open_external,
             cad_check_for_updates,
             cad_download_and_install_update,
+            cad_list_serial_ports,
+            cad_connect_serial_port,
+            cad_disconnect_serial_port,
             cad_confirm_close,
         ])
         .run(tauri::generate_context!())

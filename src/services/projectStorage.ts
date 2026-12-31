@@ -56,6 +56,11 @@ interface DesktopBridge {
   }>;
   onUpdateProgress?: (cb: (data: { percent: number; status: string }) => void) => () => void;
   openExternal?: (url: string) => Promise<void>;
+  listSerialPorts?: () => Promise<Array<{ port: string; description: string; isBluetooth: boolean }>>;
+  connectSerialPort?: (portName: string, baudRate: number) => Promise<void>;
+  disconnectSerialPort?: () => Promise<void>;
+  onSerialData?: (cb: (line: string) => void) => () => void;
+  onSerialError?: (cb: (err: string) => void) => () => void;
   onRequestClose?: (cb: () => void) => () => void;
   confirmClose?: () => void;
 }

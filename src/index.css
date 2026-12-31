@@ -554,6 +554,13 @@ textarea:focus-visible {
   color: var(--text-dim);
 }
 
+.cad-dock-header > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
 .cad-dock-body {
   flex: 1;
   overflow-y: auto;

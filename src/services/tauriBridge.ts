@@ -56,6 +56,33 @@ export function initTauriBridge(): void {
       };
     },
     openExternal: (url) => invoke('cad_open_external', { url }),
+    listSerialPorts: () =>
+      invoke<Array<{ port: string; description: string; isBluetooth: boolean }>>('cad_list_serial_ports'),
+    connectSerialPort: (portName, baudRate) =>
+      invoke('cad_connect_serial_port', { portName, baudRate }),
+    disconnectSerialPort: () => invoke('cad_disconnect_serial_port'),
+    onSerialData: (cb) => {
+      let unlisten: (() => void) | undefined;
+      void listen<string>('cad:serial-data', (ev) => {
+        cb(ev.payload);
+      }).then((fn) => {
+        unlisten = fn;
+      });
+      return () => {
+        unlisten?.();
+      };
+    },
+    onSerialError: (cb) => {
+      let unlisten: (() => void) | undefined;
+      void listen<string>('cad:serial-error', (ev) => {
+        cb(ev.payload);
+      }).then((fn) => {
+        unlisten = fn;
+      });
+      return () => {
+        unlisten?.();
+      };
+    },
     onRequestClose: (cb) => {
       let unlisten: (() => void) | undefined;
       void listen('cad:request-close', () => cb()).then((fn) => {

@@ -521,6 +521,14 @@ export function App() {
   const [meterMode, setMeterMode] = useState<'V' | 'mA' | 'R'>('V');
   const [meterProbeA, setMeterProbeA] = useState('');
   const [meterProbeB, setMeterProbeB] = useState('');
+  const [usbModalOpen, setUsbModalOpen] = useState(false);
+  const [usbPorts, setUsbPorts] = useState<Array<{ port: string; description: string; isBluetooth: boolean }>>([]);
+  const [usbShowBluetooth, setUsbShowBluetooth] = useState(false);
+  const [usbSelectedPort, setUsbSelectedPort] = useState('');
+  const [usbConnectedPort, setUsbConnectedPort] = useState<string | null>(null);
+  const [serialBaudRate, setSerialBaudRate] = useState<number>(115200);
+  const [usbConnecting, setUsbConnecting] = useState(false);
+  const [usbError, setUsbError] = useState<string | null>(null);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [pdfTitle, setPdfTitle] = useState('');
   const [pdfAuthor, setPdfAuthor] = useState(() => localStorage.getItem('wirecad_author_name') || '');
@@ -1067,7 +1075,101 @@ export function App() {
     window.setTimeout(() => setStatusNotice(null), 2000);
   }, []);
 
+  const detectPreferredBaud = useCallback((proj: CircuitProject | null): number => {
+    if (!proj) return 115200;
+    const allCode = [proj.code, ...(proj.firmwareFiles?.map((f) => f.code) ?? [])].join('\n');
+    const m = allCode.match(/Serial\d*\.begin\s*\(\s*(\d+)\s*\)/i);
+    if (m) {
+      const parsed = Number(m[1]);
+      if ([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600].includes(parsed)) {
+        return parsed;
+      }
+    }
+    const hasHighSpeed = proj.components.some((c) =>
+      /^(esp32|esp8266|rpi_|stm32|teensy|flight_controller|nrf52840|arduino_uno_r4|arduino_giga|arduino_due|arduino_nano_esp32)/i.test(c.kind)
+    );
+    return hasHighSpeed ? 115200 : 9600;
+  }, []);
+
+  useEffect(() => {
+    const bridge = window.circuitCAD;
+    if (!bridge?.onSerialData) return;
+    const unsubData = bridge.onSerialData((line) => {
+      setSim((s) => ({
+        ...s,
+        serialOutput: [...s.serialOutput, `[usb] ${line}`].slice(-120),
+      }));
+    });
+    const unsubErr = bridge.onSerialError?.((err) => {
+      setUsbConnectedPort(null);
+      setSim((s) => ({
+        ...s,
+        serialOutput: [...s.serialOutput, `[usb] ${err}`].slice(-120),
+      }));
+    });
+    return () => {
+      unsubData();
+      unsubErr?.();
+      void bridge.disconnectSerialPort?.();
+    };
+  }, []);
+
+  const refreshUsbPorts = useCallback(async () => {
+    const bridge = window.circuitCAD;
+    if (!bridge?.listSerialPorts) return;
+    setUsbError(null);
+    const list = await bridge.listSerialPorts();
+    setUsbPorts(list);
+    const preferred = list.find((p) => !p.isBluetooth) ?? list[0];
+    setUsbSelectedPort((prev) => (prev && list.some((p) => p.port === prev) ? prev : preferred?.port ?? ''));
+  }, []);
+
+  const handleConnectNativeUsb = useCallback(
+    async (portName: string, baud: number) => {
+      const bridge = window.circuitCAD;
+      if (!bridge?.connectSerialPort || !portName) return;
+      setUsbConnecting(true);
+      setUsbError(null);
+      try {
+        await bridge.connectSerialPort(portName, baud);
+        setUsbConnectedPort(portName);
+        setUsbModalOpen(false);
+        setSim((s) => ({
+          ...s,
+          serialOutput: [
+            ...s.serialOutput,
+            `[usb] Connected to ${portName} at ${baud} baud`,
+          ].slice(-120),
+        }));
+      } catch (err) {
+        setUsbError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setUsbConnecting(false);
+      }
+    },
+    []
+  );
+
+  const handleDisconnectUsb = useCallback(async () => {
+    await window.circuitCAD?.disconnectSerialPort?.();
+    setUsbConnectedPort(null);
+    setSim((s) => ({
+      ...s,
+      serialOutput: [...s.serialOutput, '[usb] Disconnected'].slice(-120),
+    }));
+  }, []);
+
   const handleConnectUsbBoard = useCallback(async () => {
+    if (window.circuitCAD?.listSerialPorts) {
+      setSerialBaudRate((prev) => {
+        const detected = detectPreferredBaud(projectRef.current);
+        return detected || prev;
+      });
+      setUsbModalOpen(true);
+      await refreshUsbPorts();
+      return;
+    }
+
     const navSerial = (navigator as unknown as {
       serial?: {
         requestPort: () => Promise<{
@@ -1078,16 +1180,18 @@ export function App() {
     }).serial;
 
     if (!navSerial) {
-      setStatusNotice('WebSerial unavailable here — export .ino/.py from firmware/ to flash via Arduino IDE or esptool.');
+      setStatusNotice('Serial bridge unavailable here — export .ino/.py from firmware/ to flash via Arduino IDE or esptool.');
       window.setTimeout(() => setStatusNotice(null), 4000);
       return;
     }
+    const baud = detectPreferredBaud(projectRef.current);
+    setSerialBaudRate(baud);
     try {
       const port = await navSerial.requestPort();
-      await port.open({ baudRate: 9600 });
+      await port.open({ baudRate: baud });
       setSim((s) => ({
         ...s,
-        serialOutput: [...s.serialOutput, '[usb] Connected to physical USB board at 9600 baud'].slice(-80),
+        serialOutput: [...s.serialOutput, `[usb] Connected to physical USB board at ${baud} baud`].slice(-120),
       }));
       if (port.readable) {
         const reader = port.readable.getReader();
@@ -1102,7 +1206,7 @@ export function App() {
                 if (text) {
                   setSim((s) => ({
                     ...s,
-                    serialOutput: [...s.serialOutput, `[usb] ${text}`].slice(-80),
+                    serialOutput: [...s.serialOutput, `[usb] ${text}`].slice(-120),
                   }));
                 }
               }
@@ -1116,7 +1220,7 @@ export function App() {
       setStatusNotice('USB board selection cancelled.');
       window.setTimeout(() => setStatusNotice(null), 2200);
     }
-  }, []);
+  }, [detectPreferredBaud, refreshUsbPorts]);
 
   const pushUndoSnapshot = useCallback(() => {
     const curr = projectRef.current;
@@ -4217,12 +4321,12 @@ export function App() {
             </button>
           )}
           <button
-            className="cad-tbtn"
+            className={`cad-tbtn ${usbConnectedPort ? 'active' : ''}`}
             style={{ padding: '0 7px' }}
             onClick={() => void handleConnectUsbBoard()}
-            title="Connect Physical USB Board (WebSerial)"
+            title={usbConnectedPort ? `USB Connected: ${usbConnectedPort} @ ${serialBaudRate} baud` : 'Connect Physical USB Board'}
           >
-            <Usb size={13} /> USB
+            <Usb size={13} /> {usbConnectedPort ?? 'USB'}
           </button>
           <button className="cad-tbtn" onClick={resetSimulation} title="Reset Simulation">
             <RotateCw size={13} />
@@ -4467,7 +4571,7 @@ export function App() {
               }}
             >
             <div className="cad-dock-header" style={{ justifyContent: 'space-between' }}>
-              <span>Project Explorer</span>
+              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>Project Explorer</span>
               <div style={{ display: 'flex', gap: 2 }}>
                 <button
                   className="cad-tbtn"
@@ -5253,18 +5357,34 @@ export function App() {
                   <span
                     title={`Serial Monitor (${sim.mcuEngineLabel})`}
                     style={{
-                      flex: 1,
-                      minWidth: 0,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
+                      flexShrink: 0,
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    Serial · {sim.mcuEngineLabel}
+                    Serial Monitor
                   </span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, whiteSpace: 'nowrap' }}>
-                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 400, fontSize: 'calc(10.5px * var(--ui-font-scale, 1))' }}>
-                      {sim.simTimeMs}ms · {sim.cycles.toLocaleString()} cyc
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                    <select
+                      className="cad-select"
+                      title="Serial Baud Rate"
+                      style={{ height: 20, padding: '0 4px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)' }}
+                      value={serialBaudRate}
+                      onChange={(e) => {
+                        const nextBaud = Number(e.target.value);
+                        setSerialBaudRate(nextBaud);
+                        if (usbConnectedPort) {
+                          void handleConnectNativeUsb(usbConnectedPort, nextBaud);
+                        }
+                      }}
+                    >
+                      {[9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600].map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 400, fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}>
+                      {sim.simTimeMs}ms
                     </span>
                     <div className="cad-segmented" style={{ padding: 1, height: 20 }}>
                       <button
@@ -8390,6 +8510,145 @@ export function App() {
                   }}
                 >
                   Export Vector SVG (.svg)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {usbModalOpen && (
+        <div className="cad-modal-backdrop" onClick={() => setUsbModalOpen(false)}>
+          <div className="cad-modal" style={{ width: 460 }} onClick={(e) => e.stopPropagation()}>
+            <div className="cad-modal-header">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                <Usb size={14} /> Connect USB Serial Device
+              </span>
+              <button className="cad-tbtn" style={{ height: 22, padding: '0 6px' }} onClick={() => setUsbModalOpen(false)}>
+                <X size={13} />
+              </button>
+            </div>
+            <div className="cad-modal-body" style={{ padding: 14, gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                  Select a hardware COM port and baud rate for live serial telemetry.
+                </span>
+                <button
+                  className="cad-btn-secondary"
+                  style={{ height: 24, padding: '0 8px', fontSize: 'calc(11px * var(--ui-font-scale, 1))', flexShrink: 0 }}
+                  onClick={() => void refreshUsbPorts()}
+                >
+                  Refresh
+                </button>
+              </div>
+
+              {usbError && <div className="start-error">{usbError}</div>}
+
+              <div
+                style={{
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--ui-radius, 2px)',
+                  background: 'var(--bg-dock)',
+                  maxHeight: 200,
+                  overflowY: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                }}
+              >
+                {(() => {
+                  const visiblePorts = usbPorts.filter((p) => usbShowBluetooth || !p.isBluetooth);
+                  if (visiblePorts.length === 0) {
+                    return (
+                      <div style={{ padding: 14, fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                        No USB serial boards detected. Plug in your ESP32 / Arduino via USB and click Refresh.
+                      </div>
+                    );
+                  }
+                  return visiblePorts.map((p) => {
+                    const active = usbSelectedPort === p.port;
+                    return (
+                      <button
+                        key={p.port}
+                        type="button"
+                        onClick={() => setUsbSelectedPort(p.port)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '8px 10px',
+                          border: 'none',
+                          borderBottom: '1px solid var(--border-subtle)',
+                          background: active ? 'var(--bg-active)' : 'transparent',
+                          color: active ? 'var(--text-bright)' : 'var(--text)',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, fontSize: 'calc(12px * var(--ui-font-scale, 1))', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {p.description}
+                          </div>
+                          <div style={{ fontFamily: 'var(--mono)', fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                            {p.port}{p.isBluetooth ? ' · Bluetooth' : ' · USB UART'}
+                          </div>
+                        </div>
+                        {usbConnectedPort === p.port && (
+                          <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--green)', fontWeight: 700 }}>
+                            CONNECTED
+                          </span>
+                        )}
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={usbShowBluetooth}
+                    onChange={(e) => setUsbShowBluetooth(e.target.checked)}
+                  />
+                  <span>Show Bluetooth / virtual ports</span>
+                </label>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>Baud</span>
+                  <ThemedSelect
+                    style={{ width: 110, height: 26 }}
+                    value={String(serialBaudRate)}
+                    onChange={(val) => setSerialBaudRate(Number(val))}
+                    options={[
+                      { value: '9600', label: '9600' },
+                      { value: '19200', label: '19200' },
+                      { value: '38400', label: '38400' },
+                      { value: '57600', label: '57600' },
+                      { value: '115200', label: '115200' },
+                      { value: '230400', label: '230400' },
+                      { value: '460800', label: '460800' },
+                      { value: '921600', label: '921600' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>
+                {usbConnectedPort && (
+                  <button className="cad-btn-secondary" onClick={() => void handleDisconnectUsb()}>
+                    Disconnect ({usbConnectedPort})
+                  </button>
+                )}
+                <button className="cad-btn-secondary" onClick={() => setUsbModalOpen(false)}>
+                  Cancel
+                </button>
+                <button
+                  className="cad-btn-primary"
+                  disabled={!usbSelectedPort || usbConnecting}
+                  onClick={() => void handleConnectNativeUsb(usbSelectedPort, serialBaudRate)}
+                >
+                  {usbConnecting ? 'Connecting...' : 'Connect'}
                 </button>
               </div>
             </div>
