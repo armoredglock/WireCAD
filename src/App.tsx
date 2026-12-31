@@ -534,6 +534,7 @@ export function App() {
   const [isFlashing, setIsFlashing] = useState(false);
   const [hardwareRunning, setHardwareRunning] = useState(false);
   const [simDropdownOpen, setSimDropdownOpen] = useState(false);
+  const [simDropdownPos, setSimDropdownPos] = useState<{ top: number; right: number }>({ top: 62, right: 16 });
   const [serialBaudRate, setSerialBaudRate] = useState<number>(115200);
   const [usbConnecting, setUsbConnecting] = useState(false);
   const [usbError, setUsbError] = useState<string | null>(null);
@@ -4459,6 +4460,11 @@ export function App() {
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setSimDropdownPos({
+                      top: Math.round(rect.bottom + 4),
+                      right: Math.max(8, Math.round(window.innerWidth - rect.right)),
+                    });
                     setSimDropdownOpen((o) => !o);
                   }}
                   title="Select Simulation Target or Connected Device"
@@ -4468,7 +4474,14 @@ export function App() {
                 {simDropdownOpen && (
                   <div
                     className="cad-menu-dropdown"
-                    style={{ right: 0, left: 'auto', top: '100%', marginTop: 4, minWidth: 235, zIndex: 120 }}
+                    style={{
+                      position: 'fixed',
+                      right: simDropdownPos.right,
+                      left: 'auto',
+                      top: simDropdownPos.top,
+                      minWidth: 235,
+                      zIndex: 300,
+                    }}
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div style={{ padding: '4px 10px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)' }}>
@@ -5606,21 +5619,22 @@ export function App() {
           <section className="cad-bottom-dock" style={{ height: bottomDockHeight }}>
             <div className="cad-bottom-grid">
               <div className="cad-console-pane">
-                <div className="cad-dock-header">
+                <div className="cad-dock-header" style={{ padding: '0 7px', gap: 4 }}>
                   <span
-                    title={`Serial Monitor (${sim.mcuEngineLabel})`}
+                    title={`Serial Monitor (${sim.mcuEngineLabel}) · ${sim.simTimeMs}ms`}
                     style={{
                       flexShrink: 0,
                       whiteSpace: 'nowrap',
+                      fontSize: 'calc(10px * var(--ui-font-scale, 1))',
                     }}
                   >
-                    Serial Monitor
+                    Serial
                   </span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, whiteSpace: 'nowrap' }}>
                     <select
                       className="cad-select"
                       title="Serial Baud Rate"
-                      style={{ height: 20, padding: '0 4px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)' }}
+                      style={{ height: 20, padding: '0 3px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)' }}
                       value={serialBaudRate}
                       onChange={(e) => {
                         const nextBaud = Number(e.target.value);
@@ -5637,14 +5651,11 @@ export function App() {
                         </option>
                       ))}
                     </select>
-                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 400, fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}>
-                      {sim.simTimeMs}ms
-                    </span>
                     <div className="cad-segmented" style={{ padding: 1, height: 20 }}>
                       <button
                         type="button"
                         className={`cad-segmented-btn ${serialMode === 'log' ? 'active' : ''}`}
-                        style={{ height: 16, padding: '0 7px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                        style={{ height: 16, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
                         onClick={() => setSerialMode('log')}
                       >
                         Log
@@ -5652,10 +5663,10 @@ export function App() {
                       <button
                         type="button"
                         className={`cad-segmented-btn ${serialMode === 'plotter' ? 'active' : ''}`}
-                        style={{ height: 16, padding: '0 7px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                        style={{ height: 16, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
                         onClick={() => setSerialMode('plotter')}
                       >
-                        Plotter
+                        Plot
                       </button>
                     </div>
                     {sim.serialOutput.length > 0 && (
