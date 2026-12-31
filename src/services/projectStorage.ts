@@ -58,10 +58,11 @@ interface DesktopBridge {
   openExternal?: (url: string) => Promise<void>;
   listSerialPorts?: () => Promise<Array<{ port: string; description: string; isBluetooth: boolean }>>;
   connectSerialPort?: (portName: string, baudRate: number) => Promise<void>;
-  disconnectSerialPort?: () => Promise<void>;
-  writeSerialPort?: (data: string) => Promise<void>;
-  onSerialData?: (cb: (line: string) => void) => () => void;
-  onSerialError?: (cb: (err: string) => void) => () => void;
+  disconnectSerialPort?: (portName?: string) => Promise<void>;
+  writeSerialPort?: (data: string, portName?: string) => Promise<void>;
+  uploadFirmware?: (args: { portName: string; boardKind: string; code: string }) => Promise<string>;
+  onSerialData?: (cb: (payload: { port: string; line: string }) => void) => () => void;
+  onSerialError?: (cb: (payload: { port: string; error: string }) => void) => () => void;
   onRequestClose?: (cb: () => void) => () => void;
   confirmClose?: () => void;
 }

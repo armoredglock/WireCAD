@@ -60,11 +60,17 @@ export function initTauriBridge(): void {
       invoke<Array<{ port: string; description: string; isBluetooth: boolean }>>('cad_list_serial_ports'),
     connectSerialPort: (portName, baudRate) =>
       invoke('cad_connect_serial_port', { portName, baudRate }),
-    disconnectSerialPort: () => invoke('cad_disconnect_serial_port'),
-    writeSerialPort: (data) => invoke('cad_write_serial_port', { data }),
+    disconnectSerialPort: (portName) => invoke('cad_disconnect_serial_port', { portName: portName ?? null }),
+    writeSerialPort: (data, portName) => invoke('cad_write_serial_port', { data, portName: portName ?? null }),
+    uploadFirmware: (args) =>
+      invoke<string>('cad_upload_firmware', {
+        portName: args.portName,
+        boardKind: args.boardKind,
+        code: args.code,
+      }),
     onSerialData: (cb) => {
       let unlisten: (() => void) | undefined;
-      void listen<string>('cad:serial-data', (ev) => {
+      void listen<{ port: string; line: string }>('cad:serial-data', (ev) => {
         cb(ev.payload);
       }).then((fn) => {
         unlisten = fn;
@@ -75,7 +81,7 @@ export function initTauriBridge(): void {
     },
     onSerialError: (cb) => {
       let unlisten: (() => void) | undefined;
-      void listen<string>('cad:serial-error', (ev) => {
+      void listen<{ port: string; error: string }>('cad:serial-error', (ev) => {
         cb(ev.payload);
       }).then((fn) => {
         unlisten = fn;

@@ -525,7 +525,13 @@ export function App() {
   const [usbPorts, setUsbPorts] = useState<Array<{ port: string; description: string; isBluetooth: boolean }>>([]);
   const [usbShowBluetooth, setUsbShowBluetooth] = useState(false);
   const [usbSelectedPort, setUsbSelectedPort] = useState('');
-  const [usbConnectedPort, setUsbConnectedPort] = useState<string | null>(null);
+  const [usbConnections, setUsbConnections] = useState<
+    Record<string, { port: string; baudRate: number; boardId?: string }>
+  >({});
+  const [usbTargetBoardId, setUsbTargetBoardId] = useState('');
+  const [usbActiveTxPort, setUsbActiveTxPort] = useState('');
+  const [simTargetMode, setSimTargetMode] = useState<'virtual' | 'hardware' | 'both'>('virtual');
+  const [isFlashing, setIsFlashing] = useState(false);
   const [serialBaudRate, setSerialBaudRate] = useState<number>(115200);
   const [usbConnecting, setUsbConnecting] = useState(false);
   const [usbError, setUsbError] = useState<string | null>(null);
@@ -1094,18 +1100,22 @@ export function App() {
   useEffect(() => {
     const bridge = window.circuitCAD;
     if (!bridge?.onSerialData) return;
-    const unsubData = bridge.onSerialData((line) => {
+    const unsubData = bridge.onSerialData(({ port, line }) => {
       const clean = line.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
       setSim((s) => ({
         ...s,
-        serialOutput: [...s.serialOutput, `[usb] ${clean}`].slice(-120),
+        serialOutput: [...s.serialOutput, `[${port}] ${clean}`].slice(-120),
       }));
     });
-    const unsubErr = bridge.onSerialError?.((err) => {
-      setUsbConnectedPort(null);
+    const unsubErr = bridge.onSerialError?.(({ port, error }) => {
+      setUsbConnections((prev) => {
+        const next = { ...prev };
+        delete next[port];
+        return next;
+      });
       setSim((s) => ({
         ...s,
-        serialOutput: [...s.serialOutput, `[usb] ${err}`].slice(-120),
+        serialOutput: [...s.serialOutput, `[${port}] ${error}`].slice(-120),
       }));
     });
     return () => {
@@ -1126,20 +1136,25 @@ export function App() {
   }, []);
 
   const handleConnectNativeUsb = useCallback(
-    async (portName: string, baud: number) => {
+    async (portName: string, baud: number, boardId?: string) => {
       const bridge = window.circuitCAD;
       if (!bridge?.connectSerialPort || !portName) return;
       setUsbConnecting(true);
       setUsbError(null);
       try {
         await bridge.connectSerialPort(portName, baud);
-        setUsbConnectedPort(portName);
+        setUsbConnections((prev) => ({
+          ...prev,
+          [portName]: { port: portName, baudRate: baud, boardId },
+        }));
+        setUsbActiveTxPort(portName);
         setUsbModalOpen(false);
+        const mcu = projectRef.current?.components.find((c) => c.id === boardId);
         setSim((s) => ({
           ...s,
           serialOutput: [
             ...s.serialOutput,
-            `[usb] Connected to ${portName} at ${baud} baud`,
+            `[${portName}] Connected${mcu ? ` (${mcu.refDes})` : ''} at ${baud} baud`,
           ].slice(-120),
         }));
       } catch (err) {
@@ -1151,12 +1166,20 @@ export function App() {
     []
   );
 
-  const handleDisconnectUsb = useCallback(async () => {
-    await window.circuitCAD?.disconnectSerialPort?.();
-    setUsbConnectedPort(null);
+  const handleDisconnectUsb = useCallback(async (portName?: string) => {
+    await window.circuitCAD?.disconnectSerialPort?.(portName);
+    setUsbConnections((prev) => {
+      if (!portName) return {};
+      const next = { ...prev };
+      delete next[portName];
+      return next;
+    });
     setSim((s) => ({
       ...s,
-      serialOutput: [...s.serialOutput, '[usb] Disconnected'].slice(-120),
+      serialOutput: [
+        ...s.serialOutput,
+        portName ? `[${portName}] Disconnected` : '[usb] Disconnected all ports',
+      ].slice(-120),
     }));
   }, []);
 
@@ -1166,6 +1189,10 @@ export function App() {
         const detected = detectPreferredBaud(projectRef.current);
         return detected || prev;
       });
+      const firstMcu = projectRef.current?.components.find(
+        (c) => COMPONENT_LIBRARY[c.kind]?.category === 'MCU'
+      );
+      setUsbTargetBoardId((prev) => prev || firstMcu?.id || '');
       setUsbModalOpen(true);
       await refreshUsbPorts();
       return;
@@ -4304,10 +4331,82 @@ export function App() {
             />
             Use Code Sketch
           </label>
+          <select
+            className="cad-select"
+            title="Simulation Target Mode"
+            style={{ height: 24, padding: '0 5px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
+            value={simTargetMode}
+            onChange={(e) => setSimTargetMode(e.target.value as 'virtual' | 'hardware' | 'both')}
+          >
+            <option value="virtual">Virtual Sim</option>
+            <option value="hardware">Real Hardware</option>
+            <option value="both">Virtual + Hardware</option>
+          </select>
           <button
             className={`cad-tbtn ${sim.running ? 'stop' : 'run'}`}
-            onClick={toggleSimulation}
-            title={sim.running ? 'Stop Simulation (F5)' : 'Start Simulation (F5)'}
+            disabled={isFlashing}
+            onClick={() => {
+              if (simTargetMode === 'virtual') {
+                toggleSimulation();
+                return;
+              }
+              const conns = Object.values(usbConnections);
+              if (conns.length === 0) {
+                setStatusNotice('Connect a physical board via USB first to run in Real Hardware mode.');
+                window.setTimeout(() => setStatusNotice(null), 3500);
+                void handleConnectUsbBoard();
+                return;
+              }
+              if (simTargetMode === 'both' && sim.running) {
+                toggleSimulation();
+                return;
+              }
+              void (async () => {
+                setIsFlashing(true);
+                try {
+                  const currProj = projectRef.current;
+                  if (!currProj) return;
+                  const fws = getProjectFirmwareFiles(currProj);
+                  const mcus = currProj.components.filter(
+                    (c) => COMPONENT_LIBRARY[c.kind]?.category === 'MCU'
+                  );
+                  for (const conn of conns) {
+                    const mcu =
+                      (conn.boardId ? mcus.find((m) => m.id === conn.boardId) : undefined) ??
+                      mcus[0];
+                    if (!mcu) continue;
+                    const fw =
+                      fws.find((f) => f.boardId === mcu.id) ??
+                      fws[0] ?? { code: currProj.code };
+                    if (window.circuitCAD?.uploadFirmware) {
+                      setStatusNotice(`Flashing ${mcu.refDes} on ${conn.port}...`);
+                      await window.circuitCAD.uploadFirmware({
+                        portName: conn.port,
+                        boardKind: mcu.kind,
+                        code: fw.code,
+                      });
+                      await window.circuitCAD.connectSerialPort?.(conn.port, conn.baudRate);
+                    }
+                  }
+                  setStatusNotice('Hardware flashed & running!');
+                  window.setTimeout(() => setStatusNotice(null), 3000);
+                  if (simTargetMode === 'both' && !sim.running) {
+                    toggleSimulation();
+                  }
+                } catch (err) {
+                  const msg = err instanceof Error ? err.message : String(err);
+                  setSim((s) => ({
+                    ...s,
+                    serialOutput: [...s.serialOutput, `[flash] Error: ${msg}`].slice(-120),
+                  }));
+                  setStatusNotice(msg);
+                  window.setTimeout(() => setStatusNotice(null), 5000);
+                } finally {
+                  setIsFlashing(false);
+                }
+              })();
+            }}
+            title={sim.running ? 'Stop Simulation (F5)' : 'Start Simulation / Flash Hardware (F5)'}
           >
             {sim.running ? <Pause size={13} /> : <Play size={13} />}
             {sim.running ? 'Stop' : 'Simulate'}
@@ -4321,14 +4420,28 @@ export function App() {
               Step
             </button>
           )}
-          <button
-            className={`cad-tbtn ${usbConnectedPort ? 'active' : ''}`}
-            style={{ padding: '0 7px' }}
-            onClick={() => void handleConnectUsbBoard()}
-            title={usbConnectedPort ? `USB Connected: ${usbConnectedPort} @ ${serialBaudRate} baud` : 'Connect Physical USB Board'}
-          >
-            <Usb size={13} /> {usbConnectedPort ?? 'USB'}
-          </button>
+          {(() => {
+            const connList = Object.values(usbConnections);
+            const title =
+              connList.length > 0
+                ? connList.map((c) => `${c.port}@${c.baudRate}`).join(', ')
+                : 'Connect Physical USB Board(s)';
+            return (
+              <button
+                className={`cad-tbtn ${connList.length > 0 ? 'active' : ''}`}
+                style={{ padding: '0 7px' }}
+                onClick={() => void handleConnectUsbBoard()}
+                title={title}
+              >
+                <Usb size={13} />{' '}
+                {connList.length === 0
+                  ? 'USB'
+                  : connList.length === 1
+                    ? connList[0].port
+                    : `${connList.length} USB`}
+              </button>
+            );
+          })()}
           <button className="cad-tbtn" onClick={resetSimulation} title="Reset Simulation">
             <RotateCw size={13} />
           </button>
@@ -5373,8 +5486,9 @@ export function App() {
                       onChange={(e) => {
                         const nextBaud = Number(e.target.value);
                         setSerialBaudRate(nextBaud);
-                        if (usbConnectedPort) {
-                          void handleConnectNativeUsb(usbConnectedPort, nextBaud);
+                        const targetPort = usbActiveTxPort || Object.keys(usbConnections)[0];
+                        if (targetPort && usbConnections[targetPort]) {
+                          void handleConnectNativeUsb(targetPort, nextBaud, usbConnections[targetPort].boardId);
                         }
                       }}
                     >
@@ -5510,22 +5624,35 @@ export function App() {
                     e.preventDefault();
                     const msg = serialTxInput.trim();
                     if (!msg) return;
-                    if (usbConnectedPort) {
-                      void window.circuitCAD?.writeSerialPort?.(`${msg}\r\n`);
+                    const activePort = usbActiveTxPort || Object.keys(usbConnections)[0];
+                    if (activePort && usbConnections[activePort]) {
+                      void window.circuitCAD?.writeSerialPort?.(`${msg}\r\n`, activePort);
                     }
                     setSim((s) => {
-                      const next = { ...s, serialOutput: [...s.serialOutput, `[tx] > ${msg}`].slice(-120) };
+                      const next = { ...s, serialOutput: [...s.serialOutput, `[tx${activePort ? ` ${activePort}` : ''}] > ${msg}`].slice(-120) };
                       simRef.current = next;
                       return next;
                     });
                     setSerialTxInput('');
                   }}
                 >
+                  {Object.keys(usbConnections).length > 1 && (
+                    <select
+                      className="cad-select"
+                      style={{ height: 22, padding: '0 4px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)' }}
+                      value={usbActiveTxPort || Object.keys(usbConnections)[0]}
+                      onChange={(e) => setUsbActiveTxPort(e.target.value)}
+                    >
+                      {Object.keys(usbConnections).map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                  )}
                   <input
                     type="text"
                     className="cad-input"
                     style={{ flex: 1, height: 22, fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)' }}
-                    placeholder={usbConnectedPort ? `Send to ${usbConnectedPort} (e.g. AT, AT+GMR)...` : 'Send Serial TX (e.g. 120 or ON)...'}
+                    placeholder={Object.keys(usbConnections).length > 0 ? `Send to ${usbActiveTxPort || Object.keys(usbConnections)[0]} (e.g. AT, AT+GMR)...` : 'Send Serial TX (e.g. 120 or ON)...'}
                     value={serialTxInput}
                     onChange={(e) => setSerialTxInput(e.target.value)}
                   />
@@ -8597,9 +8724,14 @@ export function App() {
                             {p.port}{p.isBluetooth ? ' · Bluetooth' : ' · USB UART'}
                           </div>
                         </div>
-                        {usbConnectedPort === p.port && (
+                        {usbConnections[p.port] && (
                           <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--green)', fontWeight: 700 }}>
                             CONNECTED
+                            {(() => {
+                              const bid = usbConnections[p.port]?.boardId;
+                              const b = bid ? project.components.find((c) => c.id === bid) : null;
+                              return b ? ` · ${b.refDes}` : '';
+                            })()}
                           </span>
                         )}
                       </button>
@@ -8619,9 +8751,24 @@ export function App() {
                 </label>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>Board</span>
+                  <ThemedSelect
+                    style={{ width: 150, height: 26 }}
+                    value={usbTargetBoardId}
+                    onChange={(val) => setUsbTargetBoardId(val)}
+                    options={[
+                      { value: '', label: 'Auto (First MCU)' },
+                      ...project.components
+                        .filter((c) => COMPONENT_LIBRARY[c.kind]?.category === 'MCU')
+                        .map((m) => ({
+                          value: m.id,
+                          label: `${m.refDes} (${COMPONENT_LIBRARY[m.kind].name.split(' ')[0]})`,
+                        })),
+                    ]}
+                  />
                   <span style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>Baud</span>
                   <ThemedSelect
-                    style={{ width: 110, height: 26 }}
+                    style={{ width: 100, height: 26 }}
                     value={String(serialBaudRate)}
                     onChange={(val) => setSerialBaudRate(Number(val))}
                     options={[
@@ -8639,9 +8786,14 @@ export function App() {
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>
-                {usbConnectedPort && (
+                {usbSelectedPort && usbConnections[usbSelectedPort] && (
+                  <button className="cad-btn-secondary" onClick={() => void handleDisconnectUsb(usbSelectedPort)}>
+                    Disconnect ({usbSelectedPort})
+                  </button>
+                )}
+                {Object.keys(usbConnections).length > 1 && (
                   <button className="cad-btn-secondary" onClick={() => void handleDisconnectUsb()}>
-                    Disconnect ({usbConnectedPort})
+                    Disconnect All
                   </button>
                 )}
                 <button className="cad-btn-secondary" onClick={() => setUsbModalOpen(false)}>
@@ -8650,9 +8802,9 @@ export function App() {
                 <button
                   className="cad-btn-primary"
                   disabled={!usbSelectedPort || usbConnecting}
-                  onClick={() => void handleConnectNativeUsb(usbSelectedPort, serialBaudRate)}
+                  onClick={() => void handleConnectNativeUsb(usbSelectedPort, serialBaudRate, usbTargetBoardId || undefined)}
                 >
-                  {usbConnecting ? 'Connecting...' : 'Connect'}
+                  {usbConnecting ? 'Connecting...' : usbConnections[usbSelectedPort] ? 'Reconnect' : 'Connect'}
                 </button>
               </div>
             </div>

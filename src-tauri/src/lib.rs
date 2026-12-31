@@ -4,14 +4,24 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Mutex};
+use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 static ALLOW_CLOSE: AtomicBool = AtomicBool::new(false);
-static SERIAL_ACTIVE: AtomicBool = AtomicBool::new(false);
-static SERIAL_TX: Mutex<Option<mpsc::Sender<Vec<u8>>>> = Mutex::new(None);
+
+struct SerialSession {
+    active: Arc<AtomicBool>,
+    tx: mpsc::Sender<Vec<u8>>,
+}
+
+static SERIAL_SESSIONS: OnceLock<Mutex<HashMap<String, SerialSession>>> = OnceLock::new();
+
+fn serial_sessions() -> &'static Mutex<HashMap<String, SerialSession>> {
+    SERIAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 fn strip_ansi(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
@@ -813,31 +823,64 @@ $out = foreach ($p in $ports) {
     Vec::new()
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SerialDataPayload {
+    pub port: String,
+    pub line: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SerialErrorPayload {
+    pub port: String,
+    pub error: String,
+}
+
 #[tauri::command]
-fn cad_disconnect_serial_port() {
-    SERIAL_ACTIVE.store(false, Ordering::SeqCst);
-    if let Ok(mut guard) = SERIAL_TX.lock() {
-        *guard = None;
+fn cad_disconnect_serial_port(port_name: Option<String>) {
+    if let Ok(mut map) = serial_sessions().lock() {
+        if let Some(p) = port_name {
+            if let Some(sess) = map.remove(&p) {
+                sess.active.store(false, Ordering::SeqCst);
+            }
+        } else {
+            for (_, sess) in map.drain() {
+                sess.active.store(false, Ordering::SeqCst);
+            }
+        }
     }
 }
 
 #[tauri::command]
-fn cad_write_serial_port(data: String) -> Result<(), String> {
-    if !SERIAL_ACTIVE.load(Ordering::SeqCst) {
+fn cad_write_serial_port(port_name: Option<String>, data: String) -> Result<(), String> {
+    let map = serial_sessions().lock().map_err(|e| e.to_string())?;
+    if map.is_empty() {
         return Err("No USB serial device connected.".to_string());
     }
-    let guard = SERIAL_TX.lock().map_err(|e| e.to_string())?;
-    if let Some(tx) = guard.as_ref() {
-        tx.send(data.into_bytes()).map_err(|e| e.to_string())?;
+    if let Some(p) = port_name {
+        if let Some(sess) = map.get(&p) {
+            sess.tx.send(data.into_bytes()).map_err(|e| e.to_string())?;
+            return Ok(());
+        }
+        return Err(format!("Port {} is not connected.", p));
+    }
+    if let Some(sess) = map.values().next() {
+        sess.tx.send(data.into_bytes()).map_err(|e| e.to_string())?;
         Ok(())
     } else {
-        Err("USB serial TX channel unavailable.".to_string())
+        Err("No USB serial device connected.".to_string())
     }
 }
 
 #[tauri::command]
 fn cad_connect_serial_port(app: AppHandle, port_name: String, baud_rate: u32) -> Result<(), String> {
-    SERIAL_ACTIVE.store(false, Ordering::SeqCst);
+    let clean_port = port_name.trim().to_string();
+    if let Ok(mut map) = serial_sessions().lock() {
+        if let Some(prev) = map.remove(&clean_port) {
+            prev.active.store(false, Ordering::SeqCst);
+        }
+    }
     std::thread::sleep(std::time::Duration::from_millis(80));
 
     #[cfg(target_os = "windows")]
@@ -955,14 +998,21 @@ fn cad_connect_serial_port(app: AppHandle, port_name: String, baud_rate: u32) ->
         unsafe { SetCommTimeouts(handle, &timeouts) };
 
         let (tx, rx) = mpsc::channel::<Vec<u8>>();
-        if let Ok(mut guard) = SERIAL_TX.lock() {
-            *guard = Some(tx);
+        let active_flag = Arc::new(AtomicBool::new(true));
+        if let Ok(mut map) = serial_sessions().lock() {
+            map.insert(
+                clean_port.clone(),
+                SerialSession {
+                    active: active_flag.clone(),
+                    tx,
+                },
+            );
         }
-        SERIAL_ACTIVE.store(true, Ordering::SeqCst);
+        let port_for_thread = clean_port.clone();
         std::thread::spawn(move || {
             let mut buf = [0u8; 512];
             let mut line_acc = String::new();
-            while SERIAL_ACTIVE.load(Ordering::SeqCst) {
+            while active_flag.load(Ordering::SeqCst) {
                 while let Ok(bytes) = rx.try_recv() {
                     if !bytes.is_empty() {
                         let mut written: u32 = 0;
@@ -988,7 +1038,13 @@ fn cad_connect_serial_port(app: AppHandle, port_name: String, baud_rate: u32) ->
                     )
                 };
                 if ok == 0 {
-                    let _ = app.emit("cad:serial-error", "USB device disconnected.");
+                    let _ = app.emit(
+                        "cad:serial-error",
+                        SerialErrorPayload {
+                            port: port_for_thread.clone(),
+                            error: format!("{} disconnected.", port_for_thread),
+                        },
+                    );
                     break;
                 }
                 if read_bytes > 0 {
@@ -998,26 +1054,48 @@ fn cad_connect_serial_port(app: AppHandle, port_name: String, baud_rate: u32) ->
                         let line = strip_ansi(line_acc[..pos].trim_end_matches('\r'));
                         line_acc.drain(..=pos);
                         if !line.trim().is_empty() {
-                            let _ = app.emit("cad:serial-data", line);
+                            let _ = app.emit(
+                                "cad:serial-data",
+                                SerialDataPayload {
+                                    port: port_for_thread.clone(),
+                                    line,
+                                },
+                            );
                         }
                     }
                     if line_acc.len() > 240 {
                         let flush = strip_ansi(line_acc.trim());
                         line_acc.clear();
                         if !flush.is_empty() {
-                            let _ = app.emit("cad:serial-data", flush);
+                            let _ = app.emit(
+                                "cad:serial-data",
+                                SerialDataPayload {
+                                    port: port_for_thread.clone(),
+                                    line: flush,
+                                },
+                            );
                         }
                     }
                 } else if !line_acc.is_empty() {
                     let flush = strip_ansi(line_acc.trim());
                     line_acc.clear();
                     if !flush.is_empty() {
-                        let _ = app.emit("cad:serial-data", flush);
+                        let _ = app.emit(
+                            "cad:serial-data",
+                            SerialDataPayload {
+                                port: port_for_thread.clone(),
+                                line: flush,
+                            },
+                        );
                     }
                 }
             }
-            if let Ok(mut guard) = SERIAL_TX.lock() {
-                *guard = None;
+            if let Ok(mut map) = serial_sessions().lock() {
+                if let Some(curr) = map.get(&port_for_thread) {
+                    if Arc::ptr_eq(&curr.active, &active_flag) {
+                        map.remove(&port_for_thread);
+                    }
+                }
             }
             unsafe { CloseHandle(handle) };
         });
@@ -1030,6 +1108,207 @@ fn cad_connect_serial_port(app: AppHandle, port_name: String, baud_rate: u32) ->
         let _ = (app, port_name, baud_rate);
         Err("Native serial reader is currently implemented for Windows; use WebSerial or external flasher.".to_string())
     }
+}
+
+#[tauri::command]
+async fn cad_upload_firmware(
+    app: AppHandle,
+    port_name: String,
+    board_kind: String,
+    code: String,
+) -> Result<String, String> {
+    let clean_port = port_name.trim().to_string();
+    cad_disconnect_serial_port(Some(clean_port.clone()));
+
+    tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
+        std::thread::sleep(std::time::Duration::from_millis(140));
+
+        #[cfg(target_os = "windows")]
+        use std::os::windows::process::CommandExt;
+        #[cfg(target_os = "windows")]
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+        let emit_log = |msg: &str| {
+            let _ = app.emit(
+                "cad:serial-data",
+                SerialDataPayload {
+                    port: clean_port.clone(),
+                    line: msg.to_string(),
+                },
+            );
+        };
+
+        let (fqbn, core_id, board_url) = match board_kind.as_str() {
+            "esp32_devkit" | "esp32_cam" => (
+                "esp32:esp32:esp32",
+                "esp32:esp32",
+                "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+            ),
+            "esp32_s3" | "arduino_nano_esp32" => (
+                "esp32:esp32:esp32s3",
+                "esp32:esp32",
+                "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+            ),
+            "esp32_c3" | "seeed_xiao_esp32c3" => (
+                "esp32:esp32:esp32c3",
+                "esp32:esp32",
+                "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+            ),
+            "esp32_c6" => (
+                "esp32:esp32:esp32c6",
+                "esp32:esp32",
+                "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+            ),
+            "esp8266_nodemcu" => (
+                "esp8266:esp8266:nodemcuv2",
+                "esp8266:esp8266",
+                "https://arduino.esp8266.com/stable/package_esp8266com_index.json",
+            ),
+            "arduino_uno" => ("arduino:avr:uno", "arduino:avr", ""),
+            "arduino_nano" | "arduino_pro_mini" => ("arduino:avr:nano", "arduino:avr", ""),
+            "arduino_mega" => ("arduino:avr:mega", "arduino:avr", ""),
+            "arduino_leonardo" => ("arduino:avr:leonardo", "arduino:avr", ""),
+            "arduino_uno_r4_minima" | "arduino_uno_r4_minima_in" => {
+                ("arduino:renesas_uno:minima", "arduino:renesas_uno", "")
+            }
+            "arduino_uno_r4_wifi" | "arduino_uno_r4_wifi_in" => {
+                ("arduino:renesas_uno:unor4wifi", "arduino:renesas_uno", "")
+            }
+            "rpi_pico" | "rpi_pico_w" => (
+                "rp2040:rp2040:rpipico",
+                "rp2040:rp2040",
+                "https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json",
+            ),
+            _ => (
+                "esp32:esp32:esp32",
+                "esp32:esp32",
+                "https://espressif.github.io/arduino-esp32/package_esp32_index.json",
+            ),
+        };
+
+        let tools_dir = dirs_local_wirecad().join("tools");
+        let _ = fs::create_dir_all(&tools_dir);
+        let local_cli = tools_dir.join("arduino-cli.exe");
+
+        let mut cli_path: Option<PathBuf> = None;
+        for cand in [
+            PathBuf::from("arduino-cli.exe"),
+            PathBuf::from("arduino-cli"),
+            local_cli.clone(),
+        ] {
+            let mut cmd = Command::new(&cand);
+            cmd.arg("version");
+            #[cfg(target_os = "windows")]
+            cmd.creation_flags(CREATE_NO_WINDOW);
+            if cmd.output().map(|o| o.status.success()).unwrap_or(false) {
+                cli_path = Some(cand);
+                break;
+            }
+        }
+
+        if cli_path.is_none() {
+            #[cfg(target_os = "windows")]
+            {
+                emit_log("[flash] First-time setup: downloading arduino-cli...");
+                let zip_path = tools_dir.join("arduino-cli.zip");
+                let ps_dl = format!(
+                    "Invoke-WebRequest -Uri 'https://downloads.arduino.cc/arduino-cli/arduino-cli_latest_Windows_64bit.zip' -OutFile '{}'; Expand-Archive -Path '{}' -DestinationPath '{}' -Force",
+                    zip_path.to_string_lossy(),
+                    zip_path.to_string_lossy(),
+                    tools_dir.to_string_lossy()
+                );
+                let out = Command::new("powershell")
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .args(["-NoProfile", "-Command", &ps_dl])
+                    .output()
+                    .map_err(|e| e.to_string())?;
+                let _ = fs::remove_file(&zip_path);
+                if !out.status.success() || !local_cli.exists() {
+                    return Err("Could not download arduino-cli automatically. Install Arduino IDE or check internet.".to_string());
+                }
+                cli_path = Some(local_cli);
+            }
+        }
+
+        let cli = cli_path.ok_or_else(|| "arduino-cli not found.".to_string())?;
+
+        // Check if required core is installed
+        let mut list_cmd = Command::new(&cli);
+        list_cmd.args(["core", "list"]);
+        #[cfg(target_os = "windows")]
+        list_cmd.creation_flags(CREATE_NO_WINDOW);
+        let list_out = list_cmd.output().map_err(|e| e.to_string())?;
+        let installed_cores = String::from_utf8_lossy(&list_out.stdout);
+        if !installed_cores.contains(core_id) {
+            emit_log(&format!("[flash] Installing {} board package (first time only, may take 1-2 min)...", core_id));
+            let mut upd_cmd = Command::new(&cli);
+            upd_cmd.args(["core", "update-index"]);
+            if !board_url.is_empty() {
+                upd_cmd.args(["--additional-urls", board_url]);
+            }
+            #[cfg(target_os = "windows")]
+            upd_cmd.creation_flags(CREATE_NO_WINDOW);
+            let _ = upd_cmd.output();
+
+            let mut inst_cmd = Command::new(&cli);
+            inst_cmd.args(["core", "install", core_id]);
+            if !board_url.is_empty() {
+                inst_cmd.args(["--additional-urls", board_url]);
+            }
+            #[cfg(target_os = "windows")]
+            inst_cmd.creation_flags(CREATE_NO_WINDOW);
+            let inst_out = inst_cmd.output().map_err(|e| e.to_string())?;
+            if !inst_out.status.success() {
+                let err_txt = String::from_utf8_lossy(&inst_out.stderr);
+                return Err(format!("Failed to install {}: {}", core_id, err_txt.trim()));
+            }
+        }
+
+        let sketch_name = format!("wirecad_fw_{}", now_iso());
+        let sketch_dir = std::env::temp_dir().join(&sketch_name);
+        fs::create_dir_all(&sketch_dir).map_err(|e| e.to_string())?;
+        let ino_path = sketch_dir.join(format!("{}.ino", sketch_name));
+        fs::write(&ino_path, code).map_err(|e| e.to_string())?;
+
+        emit_log(&format!("[flash] Compiling for {} ({})...", board_kind, fqbn));
+        let mut comp_cmd = Command::new(&cli);
+        comp_cmd.args(["compile", "--fqbn", fqbn, &sketch_dir.to_string_lossy()]);
+        #[cfg(target_os = "windows")]
+        comp_cmd.creation_flags(CREATE_NO_WINDOW);
+        let comp_out = comp_cmd.output().map_err(|e| e.to_string())?;
+        if !comp_out.status.success() {
+            let err_txt = String::from_utf8_lossy(&comp_out.stderr);
+            let _ = fs::remove_dir_all(&sketch_dir);
+            return Err(format!("Compile error: {}", err_txt.lines().take(6).collect::<Vec<_>>().join(" | ")));
+        }
+
+        emit_log(&format!("[flash] Uploading to {}...", clean_port));
+        let mut up_cmd = Command::new(&cli);
+        up_cmd.args(["upload", "-p", &clean_port, "--fqbn", fqbn, &sketch_dir.to_string_lossy()]);
+        #[cfg(target_os = "windows")]
+        up_cmd.creation_flags(CREATE_NO_WINDOW);
+        let up_out = up_cmd.output().map_err(|e| e.to_string())?;
+        let _ = fs::remove_dir_all(&sketch_dir);
+        if !up_out.status.success() {
+            let err_txt = String::from_utf8_lossy(&up_out.stderr);
+            return Err(format!("Upload error on {}: {}", clean_port, err_txt.lines().take(5).collect::<Vec<_>>().join(" | ")));
+        }
+
+        emit_log(&format!("[flash] Upload complete on {}!", clean_port));
+        Ok(format!("Uploaded to {} ({})", clean_port, fqbn))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn dirs_local_wirecad() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(la) = std::env::var("LOCALAPPDATA") {
+            return PathBuf::from(la).join("WireCAD");
+        }
+    }
+    std::env::temp_dir().join("WireCAD")
 }
 
 #[tauri::command]
@@ -1067,6 +1346,7 @@ pub fn run() {
             cad_connect_serial_port,
             cad_disconnect_serial_port,
             cad_write_serial_port,
+            cad_upload_firmware,
             cad_confirm_close,
         ])
         .run(tauri::generate_context!())
