@@ -536,6 +536,10 @@ export function App() {
   const [simDropdownOpen, setSimDropdownOpen] = useState(false);
   const [simDropdownPos, setSimDropdownPos] = useState<{ top: number; right: number }>({ top: 62, right: 16 });
   const [serialBaudRate, setSerialBaudRate] = useState<number>(115200);
+  const [serialRxPaused, setSerialRxPaused] = useState(false);
+  const serialRxPausedRef = useRef(false);
+  serialRxPausedRef.current = serialRxPaused;
+  const serialLogRef = useRef<HTMLDivElement | null>(null);
   const [usbConnecting, setUsbConnecting] = useState(false);
   const [usbError, setUsbError] = useState<string | null>(null);
   const [exportModalOpen, setExportModalOpen] = useState(false);
@@ -1104,6 +1108,7 @@ export function App() {
     const bridge = window.circuitCAD;
     if (!bridge?.onSerialData) return;
     const unsubData = bridge.onSerialData(({ port, line }) => {
+      if (serialRxPausedRef.current) return;
       const clean = line.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
       setSim((s) => ({
         ...s,
@@ -5658,6 +5663,15 @@ export function App() {
                         Plot
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      className={`cad-tbtn ${serialRxPaused ? 'active' : ''}`}
+                      style={{ height: 18, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                      title={serialRxPaused ? 'Resume live USB serial output' : 'Pause incoming USB serial output'}
+                      onClick={() => setSerialRxPaused((p) => !p)}
+                    >
+                      {serialRxPaused ? 'Resume' : 'Pause'}
+                    </button>
                     {sim.serialOutput.length > 0 && (
                       <>
                         <button
@@ -5694,7 +5708,15 @@ export function App() {
                     )}
                   </div>
                 </div>
-                <div className="cad-mono-log">
+                <div
+                  className="cad-mono-log"
+                  ref={(el) => {
+                    serialLogRef.current = el;
+                    if (el && !serialRxPaused) {
+                      el.scrollTop = el.scrollHeight;
+                    }
+                  }}
+                >
                   {serialMode === 'plotter' ? (() => {
                     const samples: number[][] = [];
                     for (const line of sim.serialOutput) {
