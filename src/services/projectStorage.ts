@@ -61,6 +61,16 @@ interface DesktopBridge {
   disconnectSerialPort?: (portName?: string) => Promise<void>;
   writeSerialPort?: (data: string, portName?: string) => Promise<void>;
   uploadFirmware?: (args: { portName: string; boardKind: string; code: string }) => Promise<string>;
+  inspectBoardFirmware?: (args: { portName: string; boardKind: string }) => Promise<{
+    port: string;
+    chip?: string;
+    mac?: string;
+    flashSize?: string;
+    lastCode?: string;
+    lastBoardKind?: string;
+    lastUploadedAt?: string;
+    summary: string;
+  }>;
   onSerialData?: (cb: (payload: { port: string; line: string }) => void) => () => void;
   onSerialError?: (cb: (payload: { port: string; error: string }) => void) => () => void;
   onRequestClose?: (cb: () => void) => () => void;

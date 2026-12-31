@@ -540,6 +540,17 @@ export function App() {
   const serialLogRef = useRef<HTMLDivElement | null>(null);
   const [usbConnecting, setUsbConnecting] = useState(false);
   const [usbError, setUsbError] = useState<string | null>(null);
+  const [usbInspecting, setUsbInspecting] = useState(false);
+  const [usbFirmwareInfo, setUsbFirmwareInfo] = useState<{
+    port: string;
+    chip?: string;
+    mac?: string;
+    flashSize?: string;
+    lastCode?: string;
+    lastBoardKind?: string;
+    lastUploadedAt?: string;
+    summary: string;
+  } | null>(null);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [pdfTitle, setPdfTitle] = useState('');
   const [pdfAuthor, setPdfAuthor] = useState(() => localStorage.getItem('wirecad_author_name') || '');
@@ -3043,7 +3054,7 @@ export function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-                WireCAD v2.0.3
+                WireCAD v2.0.4
               </div>
               <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                 Schematic Capture, Multi-MCU Simulation &amp; Dual-Layer PCB Studio
@@ -4401,8 +4412,7 @@ export function App() {
               if (sim.running) toggleSimulation();
               if (hardwareRunning) {
                 setHardwareRunning(false);
-                void handleDisconnectUsb();
-                setStatusNotice('Stopped hardware & simulation');
+                setStatusNotice('Stopped simulation (USB board kept connected)');
                 window.setTimeout(() => setStatusNotice(null), 2200);
               }
             };
@@ -8990,7 +9000,93 @@ export function App() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>
+              {usbFirmwareInfo && (
+                <div
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 'var(--ui-radius, 2px)',
+                    background: 'var(--bg-dock)',
+                    border: '1px solid var(--border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                  }}
+                >
+                  <div style={{ fontWeight: 600, color: 'var(--text-bright)', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <span>Board Firmware Check · {usbFirmwareInfo.port}</span>
+                    {usbFirmwareInfo.mac && (
+                      <span style={{ fontFamily: 'var(--mono)', fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--accent)' }}>
+                        {usbFirmwareInfo.mac}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ color: 'var(--text-dim)', lineHeight: 1.4 }}>{usbFirmwareInfo.summary}</div>
+                  {usbFirmwareInfo.lastCode && (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 2 }}>
+                      <span style={{ fontFamily: 'var(--mono)', fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--green)' }}>
+                        Found previous {usbFirmwareInfo.lastBoardKind ?? 'sketch'} ({usbFirmwareInfo.lastCode.split('\n').length} lines)
+                      </span>
+                      <button
+                        type="button"
+                        className="cad-btn-primary"
+                        style={{ height: 24, padding: '0 10px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
+                        onClick={() => {
+                          const code = usbFirmwareInfo.lastCode!;
+                          updateProject(
+                            (p) => ({
+                              ...p,
+                              code: currentFw.id === fwFiles[0]?.id ? code : p.code,
+                              firmwareFiles: getProjectFirmwareFiles(p).map((f) =>
+                                f.id === currentFw.id ? { ...f, code } : f
+                              ),
+                            }),
+                            true
+                          );
+                          setStatusNotice(`Loaded previously uploaded code into ${currentFw.name}`);
+                          window.setTimeout(() => setStatusNotice(null), 3000);
+                        }}
+                      >
+                        Load into Editor
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, paddingTop: 4, flexWrap: 'wrap' }}>
+                {usbSelectedPort && window.circuitCAD?.inspectBoardFirmware && (
+                  <button
+                    className="cad-btn-secondary"
+                    style={{ marginRight: 'auto' }}
+                    disabled={usbInspecting}
+                    onClick={() => {
+                      void (async () => {
+                        setUsbInspecting(true);
+                        setUsbError(null);
+                        try {
+                          const mcu =
+                            (usbTargetBoardId ? project.components.find((c) => c.id === usbTargetBoardId) : undefined) ??
+                            project.components.find((c) => COMPONENT_LIBRARY[c.kind]?.category === 'MCU');
+                          const info = await window.circuitCAD!.inspectBoardFirmware!({
+                            portName: usbSelectedPort,
+                            boardKind: mcu?.kind ?? 'esp32_devkit',
+                          });
+                          setUsbFirmwareInfo(info);
+                          if (usbConnections[usbSelectedPort]) {
+                            await window.circuitCAD!.connectSerialPort?.(usbSelectedPort, usbConnections[usbSelectedPort].baudRate);
+                          }
+                        } catch (err) {
+                          setUsbError(err instanceof Error ? err.message : String(err));
+                        } finally {
+                          setUsbInspecting(false);
+                        }
+                      })();
+                    }}
+                  >
+                    {usbInspecting ? 'Inspecting...' : 'Check Uploaded Code'}
+                  </button>
+                )}
                 {usbSelectedPort && usbConnections[usbSelectedPort] && (
                   <button className="cad-btn-secondary" onClick={() => void handleDisconnectUsb(usbSelectedPort)}>
                     Disconnect ({usbSelectedPort})

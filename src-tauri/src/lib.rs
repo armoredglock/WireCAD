@@ -1268,8 +1268,9 @@ async fn cad_upload_firmware(
         let sketch_dir = std::env::temp_dir().join(&sketch_name);
         fs::create_dir_all(&sketch_dir).map_err(|e| e.to_string())?;
         let ino_path = sketch_dir.join(format!("{}.ino", sketch_name));
-        fs::write(&ino_path, code).map_err(|e| e.to_string())?;
+        fs::write(&ino_path, &code).map_err(|e| e.to_string())?;
 
+        let code_for_hist = code.clone();
         emit_log(&format!("[flash] Compiling for {} ({})...", board_kind, fqbn));
         let mut comp_cmd = Command::new(&cli);
         comp_cmd.args(["compile", "--fqbn", fqbn, &sketch_dir.to_string_lossy()]);
@@ -1295,7 +1296,207 @@ async fn cad_upload_firmware(
         }
 
         emit_log(&format!("[flash] Upload complete on {}!", clean_port));
+        let mac_opt = probe_esp_mac(&clean_port);
+        save_flash_history(FlashHistoryEntry {
+            port: clean_port.clone(),
+            mac: mac_opt,
+            board_kind: board_kind.clone(),
+            code: code_for_hist,
+            uploaded_at: now_iso().to_string(),
+        });
         Ok(format!("Uploaded to {} ({})", clean_port, fqbn))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlashHistoryEntry {
+    pub port: String,
+    pub mac: Option<String>,
+    pub board_kind: String,
+    pub code: String,
+    pub uploaded_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BoardFirmwareInfo {
+    pub port: String,
+    pub chip: Option<String>,
+    pub mac: Option<String>,
+    pub flash_size: Option<String>,
+    pub last_code: Option<String>,
+    pub last_board_kind: Option<String>,
+    pub last_uploaded_at: Option<String>,
+    pub summary: String,
+}
+
+fn find_esptool() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    use std::os::windows::process::CommandExt;
+    #[cfg(target_os = "windows")]
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+    for cand in [
+        PathBuf::from("esptool.exe"),
+        PathBuf::from("esptool"),
+    ] {
+        let mut cmd = Command::new(&cand);
+        cmd.arg("version");
+        #[cfg(target_os = "windows")]
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        if cmd.output().map(|o| o.status.success()).unwrap_or(false) {
+            return Some(cand);
+        }
+    }
+    None
+}
+
+fn probe_esp_mac(port_name: &str) -> Option<String> {
+    let tool = find_esptool()?;
+    #[cfg(target_os = "windows")]
+    use std::os::windows::process::CommandExt;
+    #[cfg(target_os = "windows")]
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+    let mut cmd = Command::new(tool);
+    cmd.args(["--port", port_name, "read_mac"]);
+    #[cfg(target_os = "windows")]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let out = cmd.output().ok()?;
+    let txt = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    for line in txt.lines() {
+        if let Some(pos) = line.find("MAC:") {
+            let mac = line[pos + 4..].trim().to_string();
+            if !mac.is_empty() {
+                return Some(mac);
+            }
+        }
+    }
+    None
+}
+
+fn flash_history_path() -> PathBuf {
+    dirs_local_wirecad().join("flash_history.json")
+}
+
+fn load_flash_history() -> Vec<FlashHistoryEntry> {
+    let path = flash_history_path();
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Vec<FlashHistoryEntry>>(&s).ok())
+        .unwrap_or_default()
+}
+
+fn save_flash_history(entry: FlashHistoryEntry) {
+    let path = flash_history_path();
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let mut list = load_flash_history();
+    list.retain(|e| {
+        if let (Some(a), Some(b)) = (&e.mac, &entry.mac) {
+            a != b
+        } else {
+            e.port != entry.port
+        }
+    });
+    list.insert(0, entry);
+    list.truncate(20);
+    if let Ok(json) = serde_json::to_string_pretty(&list) {
+        let _ = fs::write(path, json);
+    }
+}
+
+#[tauri::command]
+async fn cad_inspect_board_firmware(
+    port_name: String,
+    board_kind: String,
+) -> Result<BoardFirmwareInfo, String> {
+    let clean_port = port_name.trim().to_string();
+    cad_disconnect_serial_port(Some(clean_port.clone()));
+
+    tauri::async_runtime::spawn_blocking(move || -> Result<BoardFirmwareInfo, String> {
+        std::thread::sleep(std::time::Duration::from_millis(120));
+
+        #[cfg(target_os = "windows")]
+        use std::os::windows::process::CommandExt;
+        #[cfg(target_os = "windows")]
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+        let mut chip: Option<String> = None;
+        let mut mac: Option<String> = None;
+        let mut flash_size: Option<String> = None;
+
+        if board_kind.starts_with("esp") || board_kind == "arduino_nano_esp32" || board_kind == "seeed_xiao_esp32c3" {
+            if let Some(tool) = find_esptool() {
+                let mut cmd = Command::new(tool);
+                cmd.args(["--port", &clean_port, "flash_id"]);
+                #[cfg(target_os = "windows")]
+                cmd.creation_flags(CREATE_NO_WINDOW);
+                if let Ok(out) = cmd.output() {
+                    let txt = format!(
+                        "{}\n{}",
+                        String::from_utf8_lossy(&out.stdout),
+                        String::from_utf8_lossy(&out.stderr)
+                    );
+                    for line in txt.lines() {
+                        if let Some(p) = line.find("Chip is ") {
+                            chip = Some(line[p + 8..].trim().to_string());
+                        } else if let Some(p) = line.find("MAC:") {
+                            mac = Some(line[p + 4..].trim().to_string());
+                        } else if let Some(p) = line.find("Detected flash size:") {
+                            flash_size = Some(line[p + 20..].trim().to_string());
+                        }
+                    }
+                }
+            }
+        }
+
+        let history = load_flash_history();
+        let matched = history.into_iter().find(|h| {
+            if let (Some(a), Some(b)) = (&h.mac, &mac) {
+                a.eq_ignore_ascii_case(b)
+            } else {
+                h.port.eq_ignore_ascii_case(&clean_port)
+            }
+        });
+
+        let summary = match (&chip, &flash_size, &matched) {
+            (Some(c), Some(fsz), Some(_)) => format!(
+                "{} ({}) · Previously flashed WireCAD sketch found (compiled binary in flash cannot be decompiled into raw C++ if flashed externally).",
+                c, fsz
+            ),
+            (Some(c), Some(fsz), None) => format!(
+                "{} ({}) · No WireCAD flash history recorded for this board yet (external compiled binaries in flash cannot be decompiled to .ino source).",
+                c, fsz
+            ),
+            (_, _, Some(_)) => format!(
+                "Board on {} · Previously flashed WireCAD sketch found in local history.",
+                clean_port
+            ),
+            _ => format!(
+                "Board on {} · No WireCAD flash history recorded for this port yet.",
+                clean_port
+            ),
+        };
+
+        Ok(BoardFirmwareInfo {
+            port: clean_port,
+            chip,
+            mac,
+            flash_size,
+            last_code: matched.as_ref().map(|m| m.code.clone()),
+            last_board_kind: matched.as_ref().map(|m| m.board_kind.clone()),
+            last_uploaded_at: matched.map(|m| m.uploaded_at),
+            summary,
+        })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1347,6 +1548,7 @@ pub fn run() {
             cad_disconnect_serial_port,
             cad_write_serial_port,
             cad_upload_firmware,
+            cad_inspect_board_firmware,
             cad_confirm_close,
         ])
         .run(tauri::generate_context!())

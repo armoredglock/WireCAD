@@ -68,6 +68,11 @@ export function initTauriBridge(): void {
         boardKind: args.boardKind,
         code: args.code,
       }),
+    inspectBoardFirmware: (args) =>
+      invoke('cad_inspect_board_firmware', {
+        portName: args.portName,
+        boardKind: args.boardKind,
+      }),
     onSerialData: (cb) => {
       let unlisten: (() => void) | undefined;
       void listen<{ port: string; line: string }>('cad:serial-data', (ev) => {
