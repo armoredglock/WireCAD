@@ -442,7 +442,7 @@ export function App() {
   const [bottomDockHeight, setBottomDockHeight] = useState<number>(150);
   const [showNodeVoltages, setShowNodeVoltages] = useState<boolean>(false);
   const [showHeatmap, setShowHeatmap] = useState<boolean>(false);
-  const [serialMode, setSerialMode] = useState<'log' | 'plotter'>('log');
+  const [serialMode, setSerialMode] = useState<'console' | 'live' | 'plotter'>('console');
   const [serialTxInput, setSerialTxInput] = useState<string>('');
   const [quickEditId, setQuickEditId] = useState<string | null>(null);
   const [workspacePreset, setWorkspacePreset] = useState<'drafting' | 'coding' | 'pcb' | 'debug'>('drafting');
@@ -5651,16 +5651,27 @@ export function App() {
                     <div className="cad-segmented" style={{ padding: 1, height: 20 }}>
                       <button
                         type="button"
-                        className={`cad-segmented-btn ${serialMode === 'log' ? 'active' : ''}`}
-                        style={{ height: 16, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
-                        onClick={() => setSerialMode('log')}
+                        className={`cad-segmented-btn ${serialMode === 'console' ? 'active' : ''}`}
+                        style={{ height: 16, padding: '0 5px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                        title="Serial Input & Command Responses (filters numeric stream)"
+                        onClick={() => setSerialMode('console')}
                       >
-                        Log
+                        Console
+                      </button>
+                      <button
+                        type="button"
+                        className={`cad-segmented-btn ${serialMode === 'live' ? 'active' : ''}`}
+                        style={{ height: 16, padding: '0 5px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                        title="Continuous Live Serial Stream"
+                        onClick={() => setSerialMode('live')}
+                      >
+                        Live
                       </button>
                       <button
                         type="button"
                         className={`cad-segmented-btn ${serialMode === 'plotter' ? 'active' : ''}`}
-                        style={{ height: 16, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                        style={{ height: 16, padding: '0 5px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                        title="Live Waveform Plotter"
                         onClick={() => setSerialMode('plotter')}
                       >
                         Plot
@@ -5766,9 +5777,34 @@ export function App() {
                         </svg>
                       </div>
                     );
+                  })() : serialMode === 'console' ? (() => {
+                    const consoleLines = sim.serialOutput.filter(
+                      (line) => !/^\[[^\]]+\]\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*$/.test(line.trim())
+                    );
+                    if (consoleLines.length === 0) {
+                      return (
+                        <span style={{ color: 'var(--text-dim)' }}>
+                          Serial Console (TX/RX &amp; events). Send a command below or switch to Live for continuous numeric telemetry.
+                        </span>
+                      );
+                    }
+                    return consoleLines.map((line, i) => (
+                      <div
+                        key={i}
+                        style={
+                          line.startsWith('[tx')
+                            ? { color: 'var(--accent)', fontWeight: 600 }
+                            : line.startsWith('[flash]')
+                              ? { color: 'var(--green)' }
+                              : undefined
+                        }
+                      >
+                        {line}
+                      </div>
+                    ));
                   })() : sim.serialOutput.length === 0 ? (
                     <span style={{ color: 'var(--text-dim)' }}>
-                      Click + to add parts, click any pin to wire, or press Simulate.
+                      Waiting for live serial stream...
                     </span>
                   ) : (
                     sim.serialOutput.map((line, i) => <div key={i}>{line}</div>)
