@@ -532,6 +532,8 @@ export function App() {
   const [usbActiveTxPort, setUsbActiveTxPort] = useState('');
   const [simTargetMode, setSimTargetMode] = useState<'virtual' | 'hardware' | 'both'>('virtual');
   const [isFlashing, setIsFlashing] = useState(false);
+  const [hardwareRunning, setHardwareRunning] = useState(false);
+  const [simDropdownOpen, setSimDropdownOpen] = useState(false);
   const [serialBaudRate, setSerialBaudRate] = useState<number>(115200);
   const [usbConnecting, setUsbConnecting] = useState(false);
   const [usbError, setUsbError] = useState<string | null>(null);
@@ -1414,6 +1416,7 @@ export function App() {
       setOpenMenu(null);
       setWireMenu(null);
       setExplorerMenu(null);
+      setSimDropdownOpen(false);
     };
     window.addEventListener('click', close);
     return () => window.removeEventListener('click', close);
@@ -4331,34 +4334,17 @@ export function App() {
             />
             Use Code Sketch
           </label>
-          <select
-            className="cad-select"
-            title="Simulation Target Mode"
-            style={{ height: 24, padding: '0 5px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
-            value={simTargetMode}
-            onChange={(e) => setSimTargetMode(e.target.value as 'virtual' | 'hardware' | 'both')}
-          >
-            <option value="virtual">Virtual Sim</option>
-            <option value="hardware">Real Hardware</option>
-            <option value="both">Virtual + Hardware</option>
-          </select>
-          <button
-            className={`cad-tbtn ${sim.running ? 'stop' : 'run'}`}
-            disabled={isFlashing}
-            onClick={() => {
-              if (simTargetMode === 'virtual') {
-                toggleSimulation();
-                return;
-              }
-              const conns = Object.values(usbConnections);
-              if (conns.length === 0) {
-                setStatusNotice('Connect a physical board via USB first to run in Real Hardware mode.');
+          {(() => {
+            const connList = Object.values(usbConnections);
+            const isActive = sim.running || hardwareRunning;
+            const runHardware = (specificPort?: string, forceVirtual?: boolean) => {
+              const targets = specificPort
+                ? connList.filter((c) => c.port === specificPort)
+                : connList;
+              if (targets.length === 0) {
+                setStatusNotice('Connect a physical board via USB first to run on Real Hardware.');
                 window.setTimeout(() => setStatusNotice(null), 3500);
                 void handleConnectUsbBoard();
-                return;
-              }
-              if (simTargetMode === 'both' && sim.running) {
-                toggleSimulation();
                 return;
               }
               void (async () => {
@@ -4370,7 +4356,7 @@ export function App() {
                   const mcus = currProj.components.filter(
                     (c) => COMPONENT_LIBRARY[c.kind]?.category === 'MCU'
                   );
-                  for (const conn of conns) {
+                  for (const conn of targets) {
                     const mcu =
                       (conn.boardId ? mcus.find((m) => m.id === conn.boardId) : undefined) ??
                       mcus[0];
@@ -4388,9 +4374,10 @@ export function App() {
                       await window.circuitCAD.connectSerialPort?.(conn.port, conn.baudRate);
                     }
                   }
+                  setHardwareRunning(true);
                   setStatusNotice('Hardware flashed & running!');
                   window.setTimeout(() => setStatusNotice(null), 3000);
-                  if (simTargetMode === 'both' && !sim.running) {
+                  if ((forceVirtual ?? simTargetMode === 'both') && !sim.running) {
                     toggleSimulation();
                   }
                 } catch (err) {
@@ -4405,13 +4392,165 @@ export function App() {
                   setIsFlashing(false);
                 }
               })();
-            }}
-            title={sim.running ? 'Stop Simulation (F5)' : 'Start Simulation / Flash Hardware (F5)'}
-          >
-            {sim.running ? <Pause size={13} /> : <Play size={13} />}
-            {sim.running ? 'Stop' : 'Simulate'}
-          </button>
-          {!sim.running && (
+            };
+
+            const handleStopAll = () => {
+              if (sim.running) toggleSimulation();
+              if (hardwareRunning) {
+                setHardwareRunning(false);
+                void handleDisconnectUsb();
+                setStatusNotice('Stopped hardware & simulation');
+                window.setTimeout(() => setStatusNotice(null), 2200);
+              }
+            };
+
+            return (
+              <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'stretch' }}>
+                <button
+                  className={`cad-tbtn ${isActive ? 'stop' : 'run'}`}
+                  disabled={isFlashing}
+                  style={{
+                    borderTopRightRadius: 0,
+                    borderBottomRightRadius: 0,
+                    paddingRight: 9,
+                  }}
+                  onClick={() => {
+                    setSimDropdownOpen(false);
+                    if (isActive) {
+                      handleStopAll();
+                      return;
+                    }
+                    if (simTargetMode === 'virtual') {
+                      toggleSimulation();
+                    } else {
+                      runHardware();
+                    }
+                  }}
+                  title={
+                    isActive
+                      ? 'Stop Simulation / Hardware (F5)'
+                      : simTargetMode === 'hardware'
+                        ? 'Flash & Run on Real Hardware'
+                        : simTargetMode === 'both'
+                          ? 'Flash Hardware & Run Virtual Simulation'
+                          : 'Start Virtual Simulation (F5)'
+                  }
+                >
+                  {isActive ? <Pause size={13} /> : <Play size={13} />}
+                  {isFlashing
+                    ? 'Flashing...'
+                    : isActive
+                      ? 'Stop'
+                      : simTargetMode === 'hardware'
+                        ? 'Simulate (HW)'
+                        : simTargetMode === 'both'
+                          ? 'Simulate (All)'
+                          : 'Simulate'}
+                </button>
+                <button
+                  className={`cad-tbtn ${isActive ? 'stop' : 'run'}`}
+                  disabled={isFlashing}
+                  style={{
+                    borderTopLeftRadius: 0,
+                    borderBottomLeftRadius: 0,
+                    borderLeft: '1px solid rgba(255,255,255,0.22)',
+                    padding: '0 6px',
+                    minWidth: 22,
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSimDropdownOpen((o) => !o);
+                  }}
+                  title="Select Simulation Target or Connected Device"
+                >
+                  <ChevronDown size={12} />
+                </button>
+                {simDropdownOpen && (
+                  <div
+                    className="cad-menu-dropdown"
+                    style={{ right: 0, left: 'auto', top: '100%', marginTop: 4, minWidth: 235, zIndex: 120 }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div style={{ padding: '4px 10px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)' }}>
+                      Simulation Target
+                    </div>
+                    {(
+                      [
+                        { id: 'virtual', label: 'Virtual Simulation' },
+                        { id: 'hardware', label: 'Real Hardware (USB)' },
+                        { id: 'both', label: 'Virtual + Real Hardware' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        className="cad-menu-option"
+                        onClick={() => {
+                          setSimTargetMode(m.id);
+                          setSimDropdownOpen(false);
+                        }}
+                      >
+                        <span>{simTargetMode === m.id ? '✓ ' : '   '}{m.label}</span>
+                      </button>
+                    ))}
+                    {connList.length > 0 && (
+                      <>
+                        <div className="cad-menu-sep" />
+                        <div style={{ padding: '4px 10px', fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)' }}>
+                          Connected Boards ({connList.length})
+                        </div>
+                        {connList.map((conn) => {
+                          const mcu = conn.boardId
+                            ? project.components.find((c) => c.id === conn.boardId)
+                            : project.components.find((c) => COMPONENT_LIBRARY[c.kind]?.category === 'MCU');
+                          return (
+                            <button
+                              key={conn.port}
+                              className="cad-menu-option"
+                              onClick={() => {
+                                setSimDropdownOpen(false);
+                                setSimTargetMode('hardware');
+                                runHardware(conn.port, false);
+                              }}
+                            >
+                              <span>Flash &amp; Run {mcu ? `${mcu.refDes} ` : ''}({conn.port})</span>
+                            </button>
+                          );
+                        })}
+                        {connList.length > 1 && (
+                          <button
+                            className="cad-menu-option"
+                            onClick={() => {
+                              setSimDropdownOpen(false);
+                              setSimTargetMode('hardware');
+                              runHardware(undefined, false);
+                            }}
+                          >
+                            <span>Flash &amp; Run All ({connList.length} Boards)</span>
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {isActive && (
+                      <>
+                        <div className="cad-menu-sep" />
+                        <button
+                          className="cad-menu-option"
+                          style={{ color: 'var(--red)' }}
+                          onClick={() => {
+                            setSimDropdownOpen(false);
+                            handleStopAll();
+                          }}
+                        >
+                          <span>Stop Active Simulation / Hardware</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+          {!sim.running && !hardwareRunning && (
             <button
               className="cad-tbtn"
               onClick={handleStepSimulation}
