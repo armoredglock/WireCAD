@@ -536,9 +536,7 @@ export function App() {
   const [simDropdownOpen, setSimDropdownOpen] = useState(false);
   const [simDropdownPos, setSimDropdownPos] = useState<{ top: number; right: number }>({ top: 62, right: 16 });
   const [serialBaudRate, setSerialBaudRate] = useState<number>(115200);
-  const [serialRxPaused, setSerialRxPaused] = useState(false);
-  const serialRxPausedRef = useRef(false);
-  serialRxPausedRef.current = serialRxPaused;
+  const [serialAutoScroll, setSerialAutoScroll] = useState(true);
   const serialLogRef = useRef<HTMLDivElement | null>(null);
   const [usbConnecting, setUsbConnecting] = useState(false);
   const [usbError, setUsbError] = useState<string | null>(null);
@@ -1108,7 +1106,6 @@ export function App() {
     const bridge = window.circuitCAD;
     if (!bridge?.onSerialData) return;
     const unsubData = bridge.onSerialData(({ port, line }) => {
-      if (serialRxPausedRef.current) return;
       const clean = line.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
       setSim((s) => ({
         ...s,
@@ -4415,18 +4412,22 @@ export function App() {
                 <button
                   className={`cad-tbtn ${isActive ? 'stop' : 'run'}`}
                   disabled={isFlashing}
-                  style={{
-                    borderTopRightRadius: 0,
-                    borderBottomRightRadius: 0,
-                    paddingRight: 9,
-                  }}
+                  style={
+                    connList.length > 0
+                      ? {
+                          borderTopRightRadius: 0,
+                          borderBottomRightRadius: 0,
+                          paddingRight: 9,
+                        }
+                      : undefined
+                  }
                   onClick={() => {
                     setSimDropdownOpen(false);
                     if (isActive) {
                       handleStopAll();
                       return;
                     }
-                    if (simTargetMode === 'virtual') {
+                    if (connList.length === 0 || simTargetMode === 'virtual') {
                       toggleSimulation();
                     } else {
                       runHardware();
@@ -4435,9 +4436,9 @@ export function App() {
                   title={
                     isActive
                       ? 'Stop Simulation / Hardware (F5)'
-                      : simTargetMode === 'hardware'
+                      : connList.length > 0 && simTargetMode === 'hardware'
                         ? 'Flash & Run on Real Hardware'
-                        : simTargetMode === 'both'
+                        : connList.length > 0 && simTargetMode === 'both'
                           ? 'Flash Hardware & Run Virtual Simulation'
                           : 'Start Virtual Simulation (F5)'
                   }
@@ -4447,36 +4448,38 @@ export function App() {
                     ? 'Flashing...'
                     : isActive
                       ? 'Stop'
-                      : simTargetMode === 'hardware'
+                      : connList.length > 0 && simTargetMode === 'hardware'
                         ? 'Simulate (HW)'
-                        : simTargetMode === 'both'
+                        : connList.length > 0 && simTargetMode === 'both'
                           ? 'Simulate (All)'
                           : 'Simulate'}
                 </button>
-                <button
-                  className={`cad-tbtn ${isActive ? 'stop' : 'run'}`}
-                  disabled={isFlashing}
-                  style={{
-                    borderTopLeftRadius: 0,
-                    borderBottomLeftRadius: 0,
-                    borderLeft: '1px solid rgba(255,255,255,0.22)',
-                    padding: '0 6px',
-                    minWidth: 22,
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    setSimDropdownPos({
-                      top: Math.round(rect.bottom + 4),
-                      right: Math.max(8, Math.round(window.innerWidth - rect.right)),
-                    });
-                    setSimDropdownOpen((o) => !o);
-                  }}
-                  title="Select Simulation Target or Connected Device"
-                >
-                  <ChevronDown size={12} />
-                </button>
-                {simDropdownOpen && (
+                {connList.length > 0 && (
+                  <button
+                    className={`cad-tbtn ${isActive ? 'stop' : 'run'}`}
+                    disabled={isFlashing}
+                    style={{
+                      borderTopLeftRadius: 0,
+                      borderBottomLeftRadius: 0,
+                      borderLeft: '1px solid rgba(255,255,255,0.22)',
+                      padding: '0 6px',
+                      minWidth: 22,
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setSimDropdownPos({
+                        top: Math.round(rect.bottom + 4),
+                        right: Math.max(8, Math.round(window.innerWidth - rect.right)),
+                      });
+                      setSimDropdownOpen((o) => !o);
+                    }}
+                    title="Select Simulation Target or Connected Device"
+                  >
+                    <ChevronDown size={12} />
+                  </button>
+                )}
+                {connList.length > 0 && simDropdownOpen && (
                   <div
                     className="cad-menu-dropdown"
                     style={{
@@ -5665,12 +5668,12 @@ export function App() {
                     </div>
                     <button
                       type="button"
-                      className={`cad-tbtn ${serialRxPaused ? 'active' : ''}`}
-                      style={{ height: 18, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
-                      title={serialRxPaused ? 'Resume live USB serial output' : 'Pause incoming USB serial output'}
-                      onClick={() => setSerialRxPaused((p) => !p)}
+                      className={`cad-tbtn ${serialAutoScroll ? 'active' : ''}`}
+                      style={{ height: 18, padding: '0 5px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                      title={serialAutoScroll ? 'Auto-Scroll ON (click to pin view)' : 'Auto-Scroll OFF (click to follow latest)'}
+                      onClick={() => setSerialAutoScroll((v) => !v)}
                     >
-                      {serialRxPaused ? 'Resume' : 'Pause'}
+                      <ArrowDownToLine size={11} />
                     </button>
                     {sim.serialOutput.length > 0 && (
                       <>
@@ -5712,7 +5715,7 @@ export function App() {
                   className="cad-mono-log"
                   ref={(el) => {
                     serialLogRef.current = el;
-                    if (el && !serialRxPaused) {
+                    if (el && serialAutoScroll) {
                       el.scrollTop = el.scrollHeight;
                     }
                   }}
@@ -5795,6 +5798,11 @@ export function App() {
                       return next;
                     });
                     setSerialTxInput('');
+                    window.requestAnimationFrame(() => {
+                      if (serialLogRef.current) {
+                        serialLogRef.current.scrollTop = serialLogRef.current.scrollHeight;
+                      }
+                    });
                   }}
                 >
                   {Object.keys(usbConnections).length > 1 && (
