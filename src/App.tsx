@@ -1095,9 +1095,10 @@ export function App() {
     const bridge = window.circuitCAD;
     if (!bridge?.onSerialData) return;
     const unsubData = bridge.onSerialData((line) => {
+      const clean = line.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
       setSim((s) => ({
         ...s,
-        serialOutput: [...s.serialOutput, `[usb] ${line}`].slice(-120),
+        serialOutput: [...s.serialOutput, `[usb] ${clean}`].slice(-120),
       }));
     });
     const unsubErr = bridge.onSerialError?.((err) => {
@@ -5509,8 +5510,11 @@ export function App() {
                     e.preventDefault();
                     const msg = serialTxInput.trim();
                     if (!msg) return;
+                    if (usbConnectedPort) {
+                      void window.circuitCAD?.writeSerialPort?.(`${msg}\r\n`);
+                    }
                     setSim((s) => {
-                      const next = { ...s, serialOutput: [...s.serialOutput, `[tx] > ${msg}`].slice(-80) };
+                      const next = { ...s, serialOutput: [...s.serialOutput, `[tx] > ${msg}`].slice(-120) };
                       simRef.current = next;
                       return next;
                     });
@@ -5521,7 +5525,7 @@ export function App() {
                     type="text"
                     className="cad-input"
                     style={{ flex: 1, height: 22, fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)' }}
-                    placeholder="Send Serial TX (e.g. 120 or ON)..."
+                    placeholder={usbConnectedPort ? `Send to ${usbConnectedPort} (e.g. AT, AT+GMR)...` : 'Send Serial TX (e.g. 120 or ON)...'}
                     value={serialTxInput}
                     onChange={(e) => setSerialTxInput(e.target.value)}
                   />

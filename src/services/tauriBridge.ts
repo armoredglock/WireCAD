@@ -61,6 +61,7 @@ export function initTauriBridge(): void {
     connectSerialPort: (portName, baudRate) =>
       invoke('cad_connect_serial_port', { portName, baudRate }),
     disconnectSerialPort: () => invoke('cad_disconnect_serial_port'),
+    writeSerialPort: (data) => invoke('cad_write_serial_port', { data }),
     onSerialData: (cb) => {
       let unlisten: (() => void) | undefined;
       void listen<string>('cad:serial-data', (ev) => {

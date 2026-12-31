@@ -5,11 +5,34 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 static ALLOW_CLOSE: AtomicBool = AtomicBool::new(false);
 static SERIAL_ACTIVE: AtomicBool = AtomicBool::new(false);
+static SERIAL_TX: Mutex<Option<mpsc::Sender<Vec<u8>>>> = Mutex::new(None);
+
+fn strip_ansi(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            if chars.peek() == Some(&'[') {
+                chars.next();
+                while let Some(&nc) = chars.peek() {
+                    chars.next();
+                    if nc.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -793,6 +816,23 @@ $out = foreach ($p in $ports) {
 #[tauri::command]
 fn cad_disconnect_serial_port() {
     SERIAL_ACTIVE.store(false, Ordering::SeqCst);
+    if let Ok(mut guard) = SERIAL_TX.lock() {
+        *guard = None;
+    }
+}
+
+#[tauri::command]
+fn cad_write_serial_port(data: String) -> Result<(), String> {
+    if !SERIAL_ACTIVE.load(Ordering::SeqCst) {
+        return Err("No USB serial device connected.".to_string());
+    }
+    let guard = SERIAL_TX.lock().map_err(|e| e.to_string())?;
+    if let Some(tx) = guard.as_ref() {
+        tx.send(data.into_bytes()).map_err(|e| e.to_string())?;
+        Ok(())
+    } else {
+        Err("USB serial TX channel unavailable.".to_string())
+    }
 }
 
 #[tauri::command]
@@ -853,6 +893,13 @@ fn cad_connect_serial_port(app: AppHandle, port_name: String, baud_rate: u32) ->
                 lp_number_of_bytes_read: *mut u32,
                 lp_overlapped: *mut core::ffi::c_void,
             ) -> i32;
+            fn WriteFile(
+                h_file: isize,
+                lp_buffer: *const u8,
+                n_number_of_bytes_to_write: u32,
+                lp_number_of_bytes_written: *mut u32,
+                lp_overlapped: *mut core::ffi::c_void,
+            ) -> i32;
             fn CloseHandle(h_object: isize) -> i32;
         }
 
@@ -907,11 +954,29 @@ fn cad_connect_serial_port(app: AppHandle, port_name: String, baud_rate: u32) ->
         };
         unsafe { SetCommTimeouts(handle, &timeouts) };
 
+        let (tx, rx) = mpsc::channel::<Vec<u8>>();
+        if let Ok(mut guard) = SERIAL_TX.lock() {
+            *guard = Some(tx);
+        }
         SERIAL_ACTIVE.store(true, Ordering::SeqCst);
         std::thread::spawn(move || {
             let mut buf = [0u8; 512];
             let mut line_acc = String::new();
             while SERIAL_ACTIVE.load(Ordering::SeqCst) {
+                while let Ok(bytes) = rx.try_recv() {
+                    if !bytes.is_empty() {
+                        let mut written: u32 = 0;
+                        unsafe {
+                            WriteFile(
+                                handle,
+                                bytes.as_ptr(),
+                                bytes.len() as u32,
+                                &mut written,
+                                core::ptr::null_mut(),
+                            );
+                        }
+                    }
+                }
                 let mut read_bytes: u32 = 0;
                 let ok = unsafe {
                     ReadFile(
@@ -930,26 +995,29 @@ fn cad_connect_serial_port(app: AppHandle, port_name: String, baud_rate: u32) ->
                     let chunk = String::from_utf8_lossy(&buf[..read_bytes as usize]);
                     line_acc.push_str(&chunk);
                     while let Some(pos) = line_acc.find('\n') {
-                        let line = line_acc[..pos].trim_end_matches('\r').to_string();
+                        let line = strip_ansi(line_acc[..pos].trim_end_matches('\r'));
                         line_acc.drain(..=pos);
-                        if !line.is_empty() {
+                        if !line.trim().is_empty() {
                             let _ = app.emit("cad:serial-data", line);
                         }
                     }
                     if line_acc.len() > 240 {
-                        let flush = line_acc.trim().to_string();
+                        let flush = strip_ansi(line_acc.trim());
                         line_acc.clear();
                         if !flush.is_empty() {
                             let _ = app.emit("cad:serial-data", flush);
                         }
                     }
                 } else if !line_acc.is_empty() {
-                    let flush = line_acc.trim().to_string();
+                    let flush = strip_ansi(line_acc.trim());
                     line_acc.clear();
                     if !flush.is_empty() {
                         let _ = app.emit("cad:serial-data", flush);
                     }
                 }
+            }
+            if let Ok(mut guard) = SERIAL_TX.lock() {
+                *guard = None;
             }
             unsafe { CloseHandle(handle) };
         });
@@ -998,6 +1066,7 @@ pub fn run() {
             cad_list_serial_ports,
             cad_connect_serial_port,
             cad_disconnect_serial_port,
+            cad_write_serial_port,
             cad_confirm_close,
         ])
         .run(tauri::generate_context!())
