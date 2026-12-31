@@ -1327,10 +1327,102 @@ pub struct BoardFirmwareInfo {
     pub chip: Option<String>,
     pub mac: Option<String>,
     pub flash_size: Option<String>,
+    pub firmware_type: Option<String>,
+    pub app_name: Option<String>,
+    pub detected_strings: Vec<String>,
     pub last_code: Option<String>,
     pub last_board_kind: Option<String>,
     pub last_uploaded_at: Option<String>,
     pub summary: String,
+}
+
+fn parse_cstr_slice(bytes: &[u8]) -> String {
+    let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+    String::from_utf8_lossy(&bytes[..end]).trim().to_string()
+}
+
+fn inspect_esp_flash_dump(bytes: &[u8]) -> (Option<String>, Option<String>, Vec<String>) {
+    let mut app_name: Option<String> = None;
+    // esp_app_desc_t magic: 0xABCD5432 little endian -> [0x32, 0x54, 0xCD, 0xAB]
+    if let Some(pos) = bytes.windows(4).position(|w| w == [0x32, 0x54, 0xCD, 0xAB]) {
+        if pos + 144 <= bytes.len() {
+            let ver = parse_cstr_slice(&bytes[pos + 16..pos + 48]);
+            let proj = parse_cstr_slice(&bytes[pos + 48..pos + 80]);
+            let time = parse_cstr_slice(&bytes[pos + 80..pos + 96]);
+            let date = parse_cstr_slice(&bytes[pos + 96..pos + 112]);
+            let idf = parse_cstr_slice(&bytes[pos + 112..pos + 144]);
+            let mut parts = Vec::new();
+            if !proj.is_empty() {
+                parts.push(proj);
+            }
+            if !ver.is_empty() {
+                parts.push(format!("v{}", ver));
+            }
+            if !date.is_empty() {
+                parts.push(format!("{} {}", date, time));
+            }
+            if !idf.is_empty() {
+                parts.push(format!("IDF {}", idf));
+            }
+            if !parts.is_empty() {
+                app_name = Some(parts.join(" · "));
+            }
+        }
+    }
+
+    // Extract readable ASCII strings from flash slice
+    let mut strings: Vec<String> = Vec::new();
+    let mut cur = Vec::new();
+    for &b in bytes {
+        if (0x20..=0x7e).contains(&b) {
+            cur.push(b);
+        } else {
+            if cur.len() >= 7 && cur.len() <= 84 {
+                let s = String::from_utf8_lossy(&cur).trim().to_string();
+                let alpha_cnt = s.chars().filter(|c| c.is_ascii_alphabetic()).count();
+                if alpha_cnt >= 4 && !strings.contains(&s) {
+                    strings.push(s);
+                }
+            }
+            cur.clear();
+        }
+    }
+
+    let joined = strings.join("\n").to_lowercase();
+    let fw_type = if joined.contains("micropython") {
+        Some("MicroPython Firmware".to_string())
+    } else if joined.contains("esphome") {
+        Some("ESPHome Firmware".to_string())
+    } else if joined.contains("tasmota") {
+        Some("Tasmota Firmware".to_string())
+    } else if joined.contains("at+gmr") || joined.contains("wroom-32") && joined.contains("at_customize") {
+        Some("Espressif AT Firmware".to_string())
+    } else if joined.contains("arduino") || joined.contains("setup") || joined.contains("wirecad_fw") {
+        Some("Arduino ESP32 Sketch".to_string())
+    } else if app_name.is_some() {
+        Some("ESP-IDF / Compiled Firmware".to_string())
+    } else {
+        None
+    };
+
+    // Prioritize interesting user/app strings over low-level driver boilerplate
+    let mut interesting: Vec<String> = strings
+        .iter()
+        .filter(|s| {
+            let l = s.to_lowercase();
+            (s.contains(' ') || l.contains("mode") || l.contains("ready") || l.contains("led") || l.contains("wifi") || l.contains("ble") || l.contains("at+"))
+                && !l.contains("assertion")
+                && !l.contains("guru meditation")
+                && !l.contains("heap_caps")
+        })
+        .take(12)
+        .cloned()
+        .collect();
+    if interesting.is_empty() {
+        interesting = strings.into_iter().take(10).collect();
+    }
+
+    (fw_type, app_name, interesting)
 }
 
 fn find_esptool() -> Option<PathBuf> {
@@ -1433,10 +1525,13 @@ async fn cad_inspect_board_firmware(
         let mut chip: Option<String> = None;
         let mut mac: Option<String> = None;
         let mut flash_size: Option<String> = None;
+        let mut firmware_type: Option<String> = None;
+        let mut app_name: Option<String> = None;
+        let mut detected_strings: Vec<String> = Vec::new();
 
         if board_kind.starts_with("esp") || board_kind == "arduino_nano_esp32" || board_kind == "seeed_xiao_esp32c3" {
             if let Some(tool) = find_esptool() {
-                let mut cmd = Command::new(tool);
+                let mut cmd = Command::new(&tool);
                 cmd.args(["--port", &clean_port, "flash_id"]);
                 #[cfg(target_os = "windows")]
                 cmd.creation_flags(CREATE_NO_WINDOW);
@@ -1456,6 +1551,31 @@ async fn cad_inspect_board_firmware(
                         }
                     }
                 }
+
+                // Read 192 KB from app partition (0x10000) to identify any uploaded firmware
+                let dump_path = std::env::temp_dir().join(format!("wirecad-dump-{}.bin", now_iso()));
+                let mut rd_cmd = Command::new(&tool);
+                rd_cmd.args([
+                    "--port",
+                    &clean_port,
+                    "--baud",
+                    "921600",
+                    "read_flash",
+                    "0x10000",
+                    "0x30000",
+                    &dump_path.to_string_lossy(),
+                ]);
+                #[cfg(target_os = "windows")]
+                rd_cmd.creation_flags(CREATE_NO_WINDOW);
+                if rd_cmd.output().map(|o| o.status.success()).unwrap_or(false) {
+                    if let Ok(bytes) = fs::read(&dump_path) {
+                        let (ft, an, strs) = inspect_esp_flash_dump(&bytes);
+                        firmware_type = ft;
+                        app_name = an;
+                        detected_strings = strs;
+                    }
+                }
+                let _ = fs::remove_file(&dump_path);
             }
         }
 
@@ -1468,23 +1588,17 @@ async fn cad_inspect_board_firmware(
             }
         });
 
-        let summary = match (&chip, &flash_size, &matched) {
-            (Some(c), Some(fsz), Some(_)) => format!(
-                "{} ({}) · Previously flashed WireCAD sketch found (compiled binary in flash cannot be decompiled into raw C++ if flashed externally).",
-                c, fsz
-            ),
-            (Some(c), Some(fsz), None) => format!(
-                "{} ({}) · No WireCAD flash history recorded for this board yet (external compiled binaries in flash cannot be decompiled to .ino source).",
-                c, fsz
-            ),
-            (_, _, Some(_)) => format!(
-                "Board on {} · Previously flashed WireCAD sketch found in local history.",
-                clean_port
-            ),
-            _ => format!(
-                "Board on {} · No WireCAD flash history recorded for this port yet.",
-                clean_port
-            ),
+        let summary = match (&chip, &flash_size, &firmware_type, &matched) {
+            (Some(c), Some(fsz), Some(ft), Some(_)) => {
+                format!("{} ({}) · Detected: {} · Matching WireCAD source available below.", c, fsz, ft)
+            }
+            (Some(c), Some(fsz), Some(ft), None) => {
+                format!("{} ({}) · Detected: {} (compiled flash binary; raw .ino source is not stored on-chip).", c, fsz, ft)
+            }
+            (Some(c), Some(fsz), None, _) => {
+                format!("{} ({}) · Flash read complete.", c, fsz)
+            }
+            _ => format!("Board on {} · Firmware check complete.", clean_port),
         };
 
         Ok(BoardFirmwareInfo {
@@ -1492,6 +1606,9 @@ async fn cad_inspect_board_firmware(
             chip,
             mac,
             flash_size,
+            firmware_type,
+            app_name,
+            detected_strings,
             last_code: matched.as_ref().map(|m| m.code.clone()),
             last_board_kind: matched.as_ref().map(|m| m.board_kind.clone()),
             last_uploaded_at: matched.map(|m| m.uploaded_at),

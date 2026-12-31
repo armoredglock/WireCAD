@@ -546,6 +546,9 @@ export function App() {
     chip?: string;
     mac?: string;
     flashSize?: string;
+    firmwareType?: string;
+    appName?: string;
+    detectedStrings?: string[];
     lastCode?: string;
     lastBoardKind?: string;
     lastUploadedAt?: string;
@@ -9022,6 +9025,60 @@ export function App() {
                     )}
                   </div>
                   <div style={{ color: 'var(--text-dim)', lineHeight: 1.4 }}>{usbFirmwareInfo.summary}</div>
+                  {(usbFirmwareInfo.firmwareType || usbFirmwareInfo.appName) && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                      {usbFirmwareInfo.firmwareType && (
+                        <span
+                          style={{
+                            fontFamily: 'var(--mono)',
+                            fontSize: 'calc(10px * var(--ui-font-scale, 1))',
+                            color: 'var(--accent)',
+                            background: 'var(--bg-panel)',
+                            border: '1px solid var(--border)',
+                            borderRadius: 'var(--ui-radius, 2px)',
+                            padding: '2px 6px',
+                          }}
+                        >
+                          {usbFirmwareInfo.firmwareType}
+                        </span>
+                      )}
+                      {usbFirmwareInfo.appName && (
+                        <span
+                          style={{
+                            fontFamily: 'var(--mono)',
+                            fontSize: 'calc(10px * var(--ui-font-scale, 1))',
+                            color: 'var(--text-bright)',
+                            background: 'var(--bg-panel)',
+                            border: '1px solid var(--border)',
+                            borderRadius: 'var(--ui-radius, 2px)',
+                            padding: '2px 6px',
+                          }}
+                        >
+                          {usbFirmwareInfo.appName}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {usbFirmwareInfo.detectedStrings && usbFirmwareInfo.detectedStrings.length > 0 && (
+                    <div
+                      style={{
+                        maxHeight: 88,
+                        overflowY: 'auto',
+                        padding: '5px 7px',
+                        borderRadius: 'var(--ui-radius, 2px)',
+                        background: 'var(--bg-panel)',
+                        border: '1px solid var(--border)',
+                        fontFamily: 'var(--mono)',
+                        fontSize: 'calc(10px * var(--ui-font-scale, 1))',
+                        color: 'var(--text-dim)',
+                        lineHeight: 1.4,
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {usbFirmwareInfo.detectedStrings.join('\n')}
+                    </div>
+                  )}
                   {usbFirmwareInfo.lastCode && (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 2 }}>
                       <span style={{ fontFamily: 'var(--mono)', fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--green)' }}>

@@ -66,6 +66,9 @@ interface DesktopBridge {
     chip?: string;
     mac?: string;
     flashSize?: string;
+    firmwareType?: string;
+    appName?: string;
+    detectedStrings?: string[];
     lastCode?: string;
     lastBoardKind?: string;
     lastUploadedAt?: string;
