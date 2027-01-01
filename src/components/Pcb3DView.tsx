@@ -149,9 +149,12 @@ export const Pcb3DView: React.FC<Pcb3DViewProps> = ({
         ctx.fill();
       });
 
-      // 2. Copper traces + live animated current pulses
+      // 2. Copper traces sorted B.Cu first then F.Cu, with clean via/joint caps
       animPhaseRef.current = (timeMs * 0.003) % 1;
-      for (const tr of pcb.traces) {
+      const orderedTraces = [...pcb.traces].sort((a, b) =>
+        a.layer === b.layer ? 0 : a.layer === 'B.Cu' ? -1 : 1
+      );
+      for (const tr of orderedTraces) {
         const netV = tr.netName && sim ? sim.netVoltages[tr.netName] : undefined;
         const isEnergized = Boolean(sim?.running && netV !== undefined && Math.abs(netV) > 0.35);
 
@@ -161,20 +164,30 @@ export const Pcb3DView: React.FC<Pcb3DViewProps> = ({
               ? '#f59e0b'
               : '#b45309'
             : isEnergized
-            ? '#38bdf8'
-            : 'rgba(56, 189, 248, 0.5)';
+            ? 'rgba(56, 189, 248, 0.72)'
+            : 'rgba(56, 189, 248, 0.24)';
         ctx.lineWidth = Math.max(1.4, tr.widthMm * baseScale * 0.9);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.beginPath();
-        const projPts = tr.points.map((pt) =>
-          project(pt.x, pt.y, tr.layer === 'F.Cu' ? 0.08 : -1.62)
-        );
+        const zLayer = tr.layer === 'F.Cu' ? 0.08 : -1.62;
+        const projPts = tr.points.map((pt) => project(pt.x, pt.y, zLayer));
         projPts.forEach((p, idx) => {
           if (idx === 0) ctx.moveTo(p.x, p.y);
           else ctx.lineTo(p.x, p.y);
         });
         ctx.stroke();
+
+        // Clean gold solder joint / via caps at endpoints & bends so joints never look frayed/overlapping
+        if (tr.layer === 'F.Cu' && projPts.length >= 2) {
+          const jointR = Math.max(1.5, tr.widthMm * baseScale * 0.52);
+          ctx.fillStyle = isEnergized ? '#fbbf24' : '#ca8a04';
+          for (const jp of projPts) {
+            ctx.beginPath();
+            ctx.arc(jp.x, jp.y, jointR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
 
         // Animated glowing current flow particles along energized 3D traces
         if (isEnergized && projPts.length >= 2) {
@@ -210,9 +223,14 @@ export const Pcb3DView: React.FC<Pcb3DViewProps> = ({
         const x1 = fp.xMm + fw / 2;
         const y1 = fp.yMm + fh / 2;
 
-        // ENIG Gold Pads
+        // ENIG Gold Pads (properly rotated with footprint)
+        const rad = ((fp.rotation || 0) * Math.PI) / 180;
+        const cosR = Math.cos(rad);
+        const sinR = Math.sin(rad);
         for (const pad of fpDef.pads) {
-          const p = project(fp.xMm + pad.xMm, fp.yMm + pad.yMm, 0.08);
+          const rx = pad.xMm * cosR - pad.yMm * sinR;
+          const ry = pad.xMm * sinR + pad.yMm * cosR;
+          const p = project(fp.xMm + rx, fp.yMm + ry, 0.08);
           ctx.fillStyle = '#eab308';
           ctx.beginPath();
           ctx.arc(p.x, p.y, Math.max(2, pad.widthMm * baseScale * 0.42), 0, Math.PI * 2);

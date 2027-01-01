@@ -500,6 +500,11 @@ export function App() {
     []
   );
   const [pinnedProbes, setPinnedProbes] = useState<Array<{ label: string; netName?: string; lastV?: number; trigger?: 'none' | 'high' | 'low' }>>([]);
+  const [openBottomPanes, setOpenBottomPanes] = useState<{ serial: boolean; probes: boolean; scope: boolean }>({
+    serial: true,
+    probes: true,
+    scope: true,
+  });
   const pinnedProbesRef = useRef(pinnedProbes);
   pinnedProbesRef.current = pinnedProbes;
   const [analogHistory, setAnalogHistory] = useState<Array<{ t: number; voltages: Record<string, number> }>>([]);
@@ -5624,10 +5629,13 @@ export function App() {
             </div>
           </div>
 
-          {/* Bottom Console (Resizable) */}
+          {/* Bottom Console (Resizable & Individually Closeable) */}
+          {(openBottomPanes.serial || openBottomPanes.probes || openBottomPanes.scope) && (
+          <>
           <div className="cad-resize-h" onMouseDown={startResizeBottomDock} title="Drag to resize bottom panel" />
           <section className="cad-bottom-dock" style={{ height: bottomDockHeight }}>
             <div className="cad-bottom-grid">
+              {openBottomPanes.serial && (
               <div className="cad-console-pane">
                 <div className="cad-dock-header" style={{ padding: '0 7px', gap: 4 }}>
                   <span
@@ -5733,6 +5741,15 @@ export function App() {
                         </button>
                       </>
                     )}
+                    <button
+                      type="button"
+                      className="cad-tbtn"
+                      style={{ height: 18, padding: '0 4px' }}
+                      title="Close Serial Pane"
+                      onClick={() => setOpenBottomPanes((p) => ({ ...p, serial: false }))}
+                    >
+                      <X size={11} />
+                    </button>
                   </div>
                 </div>
                 <div
@@ -5883,10 +5900,13 @@ export function App() {
                   </button>
                 </form>
               </div>
+              )}
 
+              {openBottomPanes.probes && (
               <div className="cad-console-pane">
                 <div className="cad-dock-header">
                   <span>Probes &amp; Power</span>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ fontFamily: 'var(--mono)', fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
                     Total:{' '}
                     {Object.values(sim.componentPowerMw)
@@ -5894,6 +5914,16 @@ export function App() {
                       .toFixed(1)}{' '}
                     mW
                   </span>
+                  <button
+                    type="button"
+                    className="cad-tbtn"
+                    style={{ height: 18, padding: '0 4px' }}
+                    title="Close Probes & Power Pane"
+                    onClick={() => setOpenBottomPanes((p) => ({ ...p, probes: false }))}
+                  >
+                    <X size={11} />
+                  </button>
+                  </div>
                 </div>
                 <div className="cad-mono-log">
                   {pinnedProbes.length > 0 && (
@@ -5951,10 +5981,21 @@ export function App() {
                   })}
                 </div>
               </div>
+              )}
 
+              {openBottomPanes.scope && (
               <div className="cad-console-pane">
                 <div className="cad-dock-header">
                   <span>Oscilloscope &amp; Logic</span>
+                  <button
+                    type="button"
+                    className="cad-tbtn"
+                    style={{ height: 18, padding: '0 4px' }}
+                    title="Close Oscilloscope Pane"
+                    onClick={() => setOpenBottomPanes((p) => ({ ...p, scope: false }))}
+                  >
+                    <X size={11} />
+                  </button>
                 </div>
                 <LogicScope
                   history={sim.logicHistory}
@@ -5963,8 +6004,11 @@ export function App() {
                   nets={nets}
                 />
               </div>
+              )}
             </div>
           </section>
+          </>
+          )}
         </main>
 
         {/* Side-by-Side Individually Resizable & Collapsible Right Panes */}
@@ -8274,6 +8318,40 @@ export function App() {
           {statusNotice && <span style={{ color: 'var(--green)' }}>{statusNotice}</span>}
         </div>
         <div className="cad-status-group">
+          {(!openBottomPanes.serial || !openBottomPanes.probes || !openBottomPanes.scope) && (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              {!openBottomPanes.serial && (
+                <button
+                  type="button"
+                  className="cad-tbtn"
+                  style={{ height: 18, padding: '0 6px', fontSize: 'calc(9.5px * var(--ui-font-scale, 1))' }}
+                  onClick={() => setOpenBottomPanes((p) => ({ ...p, serial: true }))}
+                >
+                  + Serial
+                </button>
+              )}
+              {!openBottomPanes.probes && (
+                <button
+                  type="button"
+                  className="cad-tbtn"
+                  style={{ height: 18, padding: '0 6px', fontSize: 'calc(9.5px * var(--ui-font-scale, 1))' }}
+                  onClick={() => setOpenBottomPanes((p) => ({ ...p, probes: true }))}
+                >
+                  + Probes
+                </button>
+              )}
+              {!openBottomPanes.scope && (
+                <button
+                  type="button"
+                  className="cad-tbtn"
+                  style={{ height: 18, padding: '0 6px', fontSize: 'calc(9.5px * var(--ui-font-scale, 1))' }}
+                  onClick={() => setOpenBottomPanes((p) => ({ ...p, scope: true }))}
+                >
+                  + Scope
+                </button>
+              )}
+            </div>
+          )}
           <div className="cad-segmented" style={{ padding: 1, height: 18 }}>
             {(['drafting', 'coding', 'pcb', 'debug'] as const).map((p) => (
               <button

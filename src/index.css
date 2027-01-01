@@ -535,12 +535,26 @@ textarea:focus-visible {
 }
 
 .cad-resize-h {
-  height: 5px;
+  height: 6px;
   cursor: row-resize;
-  background: transparent;
+  background: var(--border-subtle);
   flex-shrink: 0;
   transition: background 0.12s ease;
   z-index: 12;
+  position: relative;
+}
+
+.cad-resize-h::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--text-dim);
+  opacity: 0.45;
 }
 
 .cad-resize-h:hover,
@@ -737,6 +751,7 @@ textarea:focus-visible {
 /* Bottom Console */
 .cad-bottom-dock {
   height: 135px;
+  flex-shrink: 0;
   background: var(--bg-header);
   border-top: 1px solid var(--border);
   display: flex;
