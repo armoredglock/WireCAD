@@ -30,7 +30,8 @@
     "targets": ["nsis"],
     "icon": [
       "../build/icon.png",
-      "../build/icon.ico"
+      "../build/icon.ico",
+      "../build/icon.icns"
     ],
     "windows": {
       "nsis": {

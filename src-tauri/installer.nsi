@@ -19,6 +19,9 @@ BrandingText "WireCAD 2.0.4"
 !define MUI_ICON "..\build\icon.ico"
 !define MUI_UNICON "..\build\icon.ico"
 !define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "..\build\installer_header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "..\build\installer_header.bmp"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\WireCAD.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Run WireCAD"
 

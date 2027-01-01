@@ -1688,3 +1688,41 @@ textarea:focus-visible {
 .cad-tree-sheet-head:hover .cad-tree-actions {
   opacity: 1;
 }
+
+/* Raw Code Operators (Disable Font Ligatures) */
+code,
+pre,
+textarea,
+.cad-mono-log,
+[class*='code-'],
+[class*='editor'] {
+  font-variant-ligatures: none !important;
+  font-feature-settings: "liga" 0, "calt" 0, "dlig" 0 !important;
+}
+
+/* Precision CAD Scrollbars & Focus Rings */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 140, 160, 0.28);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 140, 160, 0.48);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
