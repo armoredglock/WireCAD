@@ -95,6 +95,7 @@ import {
   type SketchRuntime,
 } from './engine/sketchRunner';
 import { COMPONENT_LIBRARY, getPinWorldGridPos, getRotatedSize } from './library/components';
+import { describeBoardOverview, describeBoardPin } from './library/boardGuides';
 import {
   createProjectFolder,
   exportGerbersToFolder,
@@ -7173,53 +7174,70 @@ export function App() {
                     );
                   }
                   const def = COMPONENT_LIBRARY[targetComp.kind];
+                  const overview = describeBoardOverview(targetComp.kind);
                   return (
                     <>
-                      <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
+                      <div style={{ padding: '7px 9px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 4 }}>
                         <div style={{ fontWeight: 600, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
                           {targetComp.refDes} · {def?.name ?? targetComp.kind}
                         </div>
-                        <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
-                          {def?.pins.length ?? 0} pins · Rotation {targetComp.rotation}°
+                        <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontFamily: 'var(--mono)' }}>
+                          {overview.architecture} · {overview.clock}
                         </div>
+                        <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.35 }}>
+                          {overview.summary}
+                        </div>
+                        <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+                          Logic: {overview.logicVoltage} · {def?.pins.length ?? 0} pins · Rot {targetComp.rotation}°
+                        </div>
+                        {overview.memory !== '-' && (
+                          <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                            Memory: {overview.memory}
+                          </div>
+                        )}
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                         {(def?.pins ?? []).map((pin) => {
                           const pinKey = `${targetComp.id}:${pin.id}`;
                           const net = nets.find((n) => n.pins.some((p) => p.componentId === targetComp.id && p.pinId === pin.id));
                           const v = sim.pinVoltages?.[pinKey] ?? (net ? sim.netVoltages[net.name] : undefined);
+                          const pinGuide = describeBoardPin(targetComp.kind, pin);
                           return (
                             <div
                               key={pin.id}
                               style={{
                                 display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: 6,
-                                padding: '4px 7px',
+                                flexDirection: 'column',
+                                gap: 2,
+                                padding: '5px 7px',
                                 borderRadius: 4,
                                 background: 'var(--bg-header)',
                                 border: '1px solid var(--border-subtle)',
                                 fontSize: 'calc(11px * var(--ui-font-scale, 1))',
                               }}
                             >
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                                <span style={{ fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text-bright)' }}>
-                                  {pin.name}
-                                </span>
-                                <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
-                                  {pin.direction}
-                                </span>
-                              </div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                                <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: net ? 'var(--accent)' : 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
-                                  {net ? net.name : 'NC'}
-                                </span>
-                                {v !== undefined && (
-                                  <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--text-bright)', fontWeight: 600 }}>
-                                    {v.toFixed(2)}V
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                                  <span style={{ fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text-bright)' }}>
+                                    {pin.name}
                                   </span>
-                                )}
+                                  <span style={{ fontSize: 'calc(9.5px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--accent)' }}>
+                                    {pinGuide.role}
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                                  <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: net ? 'var(--accent)' : 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+                                    {net ? net.name : 'NC'}
+                                  </span>
+                                  {v !== undefined && (
+                                    <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--text-bright)', fontWeight: 600 }}>
+                                      {v.toFixed(2)}V
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.35 }}>
+                                {pinGuide.guide}
                               </div>
                             </div>
                           );

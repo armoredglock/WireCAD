@@ -15,6 +15,7 @@ import {
 import { createStarterForBoard } from '../library/templates';
 import { fitBoardToFootprints, syncFootprintsFromSchematic } from '../engine/pcbEngine';
 import { COMPONENT_LIBRARY } from '../library/components';
+import { describeBoardOverview, describeBoardPin } from '../library/boardGuides';
 import { ComponentPreview } from './ComponentPreview';
 import { ThemedSelect } from './ThemedSelect';
 import type { CircuitProject, ComponentKind } from '../types/eda';
@@ -360,7 +361,6 @@ export const StartPage: React.FC<StartPageProps> = ({
                   onClick={() => {
                     setSelectedBoard(opt.key);
                     setProjectName(opt.defaultProjectName);
-                    setHomeTab('home');
                   }}
                   style={{
                     textAlign: 'left',
@@ -413,6 +413,87 @@ export const StartPage: React.FC<StartPageProps> = ({
               );
             })}
           </div>
+
+          {selectedBoard !== 'blank' && COMPONENT_LIBRARY[selectedBoard as ComponentKind] && (() => {
+            const bKind = selectedBoard as ComponentKind;
+            const bDef = COMPONENT_LIBRARY[bKind];
+            const bGuide = describeBoardOverview(bKind);
+            return (
+              <div
+                style={{
+                  marginTop: 6,
+                  padding: '14px 16px',
+                  borderRadius: 'var(--ui-radius, 2px)',
+                  background: 'var(--bg-header)',
+                  border: '1px solid var(--border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 'calc(14px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+                      {bDef.name} — Hardware Overview &amp; Pin Guide
+                    </div>
+                    <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
+                      {bGuide.summary}
+                    </div>
+                  </div>
+                  <button
+                    className="cad-btn-primary"
+                    style={{ height: 28, padding: '0 12px' }}
+                    onClick={() => setHomeTab('home')}
+                  >
+                    Configure Project with {bDef.name}
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                    gap: 8,
+                    padding: '8px 10px',
+                    borderRadius: 'var(--ui-radius, 2px)',
+                    background: 'var(--bg-dock)',
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                  }}
+                >
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Architecture:</strong> {bGuide.architecture}</div>
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Clock:</strong> {bGuide.clock}</div>
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Memory:</strong> {bGuide.memory}</div>
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Logic:</strong> {bGuide.logicVoltage}</div>
+                  <div style={{ gridColumn: '1 / -1' }}><strong style={{ color: 'var(--text-bright)' }}>Interfaces:</strong> {bGuide.interfaces}</div>
+                </div>
+
+                <div style={{ maxHeight: 240, overflowY: 'auto', border: '1px solid var(--border-subtle)', borderRadius: 'var(--ui-radius, 2px)' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
+                    <thead>
+                      <tr style={{ background: 'var(--bg-dock)', textAlign: 'left', color: 'var(--text-dim)', borderBottom: '1px solid var(--border)' }}>
+                        <th style={{ padding: '6px 8px', width: 90 }}>Pin</th>
+                        <th style={{ padding: '6px 8px', width: 140 }}>Role</th>
+                        <th style={{ padding: '6px 8px' }}>Guide &amp; Description</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bDef.pins.map((pin) => {
+                        const pg = describeBoardPin(bKind, pin);
+                        return (
+                          <tr key={pin.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                            <td style={{ padding: '5px 8px', fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text-bright)' }}>{pin.name}</td>
+                            <td style={{ padding: '5px 8px', fontFamily: 'var(--mono)', color: 'var(--accent)', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}>{pg.role}</td>
+                            <td style={{ padding: '5px 8px', color: 'var(--text-dim)' }}>{pg.guide}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </main>
       ) : homeTab === 'templates' ? (
         <main style={{ flex: 1, padding: '18px 24px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -481,6 +562,87 @@ export const StartPage: React.FC<StartPageProps> = ({
               );
             })}
           </div>
+
+          {selectedBoard !== 'blank' && COMPONENT_LIBRARY[selectedBoard as ComponentKind] && (() => {
+            const bKind = selectedBoard as ComponentKind;
+            const bDef = COMPONENT_LIBRARY[bKind];
+            const bGuide = describeBoardOverview(bKind);
+            return (
+              <div
+                style={{
+                  marginTop: 6,
+                  padding: '14px 16px',
+                  borderRadius: 'var(--ui-radius, 2px)',
+                  background: 'var(--bg-header)',
+                  border: '1px solid var(--border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 'calc(14px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+                      {bDef.name} — Hardware Overview &amp; Pin Guide
+                    </div>
+                    <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
+                      {bGuide.summary}
+                    </div>
+                  </div>
+                  <button
+                    className="cad-btn-primary"
+                    style={{ height: 28, padding: '0 12px' }}
+                    onClick={() => setHomeTab('home')}
+                  >
+                    Configure Project with {bDef.name}
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                    gap: 8,
+                    padding: '8px 10px',
+                    borderRadius: 'var(--ui-radius, 2px)',
+                    background: 'var(--bg-dock)',
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                  }}
+                >
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Architecture:</strong> {bGuide.architecture}</div>
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Clock:</strong> {bGuide.clock}</div>
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Memory:</strong> {bGuide.memory}</div>
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Logic:</strong> {bGuide.logicVoltage}</div>
+                  <div style={{ gridColumn: '1 / -1' }}><strong style={{ color: 'var(--text-bright)' }}>Interfaces:</strong> {bGuide.interfaces}</div>
+                </div>
+
+                <div style={{ maxHeight: 240, overflowY: 'auto', border: '1px solid var(--border-subtle)', borderRadius: 'var(--ui-radius, 2px)' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
+                    <thead>
+                      <tr style={{ background: 'var(--bg-dock)', textAlign: 'left', color: 'var(--text-dim)', borderBottom: '1px solid var(--border)' }}>
+                        <th style={{ padding: '6px 8px', width: 90 }}>Pin</th>
+                        <th style={{ padding: '6px 8px', width: 140 }}>Role</th>
+                        <th style={{ padding: '6px 8px' }}>Guide &amp; Description</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bDef.pins.map((pin) => {
+                        const pg = describeBoardPin(bKind, pin);
+                        return (
+                          <tr key={pin.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                            <td style={{ padding: '5px 8px', fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text-bright)' }}>{pin.name}</td>
+                            <td style={{ padding: '5px 8px', fontFamily: 'var(--mono)', color: 'var(--accent)', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}>{pg.role}</td>
+                            <td style={{ padding: '5px 8px', color: 'var(--text-dim)' }}>{pg.guide}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </main>
       ) : homeTab === 'shortcuts' ? (
         <main style={{ flex: 1, padding: '18px 24px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -537,6 +699,87 @@ export const StartPage: React.FC<StartPageProps> = ({
               </div>
             ))}
           </div>
+
+          {selectedBoard !== 'blank' && COMPONENT_LIBRARY[selectedBoard as ComponentKind] && (() => {
+            const bKind = selectedBoard as ComponentKind;
+            const bDef = COMPONENT_LIBRARY[bKind];
+            const bGuide = describeBoardOverview(bKind);
+            return (
+              <div
+                style={{
+                  marginTop: 6,
+                  padding: '14px 16px',
+                  borderRadius: 'var(--ui-radius, 2px)',
+                  background: 'var(--bg-header)',
+                  border: '1px solid var(--border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 'calc(14px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+                      {bDef.name} — Hardware Overview &amp; Pin Guide
+                    </div>
+                    <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
+                      {bGuide.summary}
+                    </div>
+                  </div>
+                  <button
+                    className="cad-btn-primary"
+                    style={{ height: 28, padding: '0 12px' }}
+                    onClick={() => setHomeTab('home')}
+                  >
+                    Configure Project with {bDef.name}
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                    gap: 8,
+                    padding: '8px 10px',
+                    borderRadius: 'var(--ui-radius, 2px)',
+                    background: 'var(--bg-dock)',
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                  }}
+                >
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Architecture:</strong> {bGuide.architecture}</div>
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Clock:</strong> {bGuide.clock}</div>
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Memory:</strong> {bGuide.memory}</div>
+                  <div><strong style={{ color: 'var(--text-bright)' }}>Logic:</strong> {bGuide.logicVoltage}</div>
+                  <div style={{ gridColumn: '1 / -1' }}><strong style={{ color: 'var(--text-bright)' }}>Interfaces:</strong> {bGuide.interfaces}</div>
+                </div>
+
+                <div style={{ maxHeight: 240, overflowY: 'auto', border: '1px solid var(--border-subtle)', borderRadius: 'var(--ui-radius, 2px)' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
+                    <thead>
+                      <tr style={{ background: 'var(--bg-dock)', textAlign: 'left', color: 'var(--text-dim)', borderBottom: '1px solid var(--border)' }}>
+                        <th style={{ padding: '6px 8px', width: 90 }}>Pin</th>
+                        <th style={{ padding: '6px 8px', width: 140 }}>Role</th>
+                        <th style={{ padding: '6px 8px' }}>Guide &amp; Description</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bDef.pins.map((pin) => {
+                        const pg = describeBoardPin(bKind, pin);
+                        return (
+                          <tr key={pin.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                            <td style={{ padding: '5px 8px', fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text-bright)' }}>{pin.name}</td>
+                            <td style={{ padding: '5px 8px', fontFamily: 'var(--mono)', color: 'var(--accent)', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}>{pg.role}</td>
+                            <td style={{ padding: '5px 8px', color: 'var(--text-dim)' }}>{pg.guide}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </main>
       ) : (
         <main
