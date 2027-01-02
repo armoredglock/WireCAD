@@ -15,6 +15,12 @@ SetCompressor /SOLID lzma
 Name "WireCAD 2.0.4"
 OutFile "..\release\WireCAD-2.0.4-win-x64-Setup.exe"
 BrandingText "WireCAD 2.0.4"
+VIProductVersion "2.0.4.0"
+VIAddVersionKey "ProductName" "WireCAD"
+VIAddVersionKey "CompanyName" "Sagnik Datta"
+VIAddVersionKey "FileDescription" "WireCAD Installer (MultiUser)"
+VIAddVersionKey "FileVersion" "2.0.4.0"
+VIAddVersionKey "LegalCopyright" "Copyright (c) 2026 Sagnik Datta"
 
 !define MUI_ICON "..\build\icon.ico"
 !define MUI_UNICON "..\build\icon.ico"
