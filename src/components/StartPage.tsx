@@ -257,7 +257,7 @@ export const StartPage: React.FC<StartPageProps> = ({
             WireCAD
           </span>
           <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
-            v2.0.4
+            v2.0.5
           </span>
         </div>
 
@@ -966,7 +966,7 @@ export const StartPage: React.FC<StartPageProps> = ({
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '80%' }} title={baseDir}>
                   Workspace: {baseDir}
                 </span>
-                <span>WireCAD v2.0.4</span>
+                <span>WireCAD v2.0.5</span>
               </div>
             </div>
 
