@@ -548,10 +548,57 @@ export function autoRouteRatsnest(
 
       hSegs.push({ y: chY, x0: minX, x1: maxX, net: netName });
       vSegs.push({ x: chX, y0: Math.min(chY, to.y), y1: Math.max(chY, to.y), net: netName });
-      created.push({ id: `${idBase}_h`, netName, layer: 'F.Cu', widthMm, points: hPts });
-      created.push({ id: `${idBase}_v`, netName, layer: 'B.Cu', widthMm, points: vPts });
+      created.push({ id: `${idBase}_h`, netName, layer: 'F.Cu', widthMm, points: miter45Points(hPts) });
+      created.push({ id: `${idBase}_v`, netName, layer: 'B.Cu', widthMm, points: miter45Points(vPts) });
     }
   });
 
   return [...existingTraces, ...created];
+}
+
+/** Converts sharp 90° corners into clean 45° chamfered mitered bends. */
+export function miter45Points(points: Point[], chamferMm = 0.9): Point[] {
+  if (points.length < 3) return points;
+  const out: Point[] = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const c = points[i + 1];
+    const dx1 = b.x - a.x;
+    const dy1 = b.y - a.y;
+    const dx2 = c.x - b.x;
+    const dy2 = c.y - b.y;
+    const l1 = Math.hypot(dx1, dy1);
+    const l2 = Math.hypot(dx2, dy2);
+    if (l1 > chamferMm * 2.2 && l2 > chamferMm * 2.2) {
+      const m = Math.min(chamferMm, l1 * 0.35, l2 * 0.35);
+      out.push({ x: b.x - (dx1 / l1) * m, y: b.y - (dy1 / l1) * m });
+      out.push({ x: b.x + (dx2 / l2) * m, y: b.y + (dy2 / l2) * m });
+    } else {
+      out.push(b);
+    }
+  }
+  out.push(points[points.length - 1]);
+  return out;
+}
+
+/** Computes total routed copper trace length (mm) and estimated 1oz (35µm) copper DC resistance (mΩ). */
+export function computeTraceMetrics(traces: PcbTrace[]): {
+  totalLengthMm: number;
+  totalResistanceMilliohm: number;
+} {
+  let totalLengthMm = 0;
+  let totalResistanceMilliohm = 0;
+  const rhoOhmMm = 1.68e-5; // copper resistivity at 20°C in Ω·mm
+  const thicknessMm = 0.035; // 1 oz copper
+  for (const tr of traces) {
+    let trLen = 0;
+    for (let i = 0; i < tr.points.length - 1; i++) {
+      trLen += Math.hypot(tr.points[i + 1].x - tr.points[i].x, tr.points[i + 1].y - tr.points[i].y);
+    }
+    totalLengthMm += trLen;
+    const areaMm2 = Math.max(0.05, tr.widthMm) * thicknessMm;
+    totalResistanceMilliohm += ((rhoOhmMm * trLen) / areaMm2) * 1000;
+  }
+  return { totalLengthMm, totalResistanceMilliohm };
 }

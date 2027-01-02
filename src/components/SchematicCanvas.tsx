@@ -85,6 +85,7 @@ interface SchematicCanvasProps {
   projectName?: string;
   sheetName?: string;
   authorName?: string;
+  highlightedNetName?: string | null;
 }
 
 const LED_COLORS: Record<string, string> = {
@@ -153,6 +154,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   projectName = 'WireCAD Project',
   sheetName = 'main',
   authorName = '',
+  highlightedNetName = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -446,9 +448,10 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     }
 
     for (const wire of wires) {
-      const isSelected = wire.id === selectedId || selectedIds.includes(wire.id);
       const isHovered = hoveredWire?.id === wire.id;
       const wireNet = findNetForWire(wire);
+      const isCrossProbed = Boolean(highlightedNetName && wireNet?.name === highlightedNetName);
+      const isSelected = wire.id === selectedId || selectedIds.includes(wire.id) || isCrossProbed;
       const wireNetV = wireNet ? sim.netVoltages[wireNet.name] : undefined;
       const isWireConnected = Boolean(wireNet && wireNet.pins.length >= 2);
       const isWireEnergized = Boolean(

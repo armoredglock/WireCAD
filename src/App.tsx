@@ -80,6 +80,7 @@ import { buildPinToNetMap, extractNetlist } from './engine/netlist';
 import {
   autoRouteRatsnest,
   computeRatsnest,
+  computeTraceMetrics,
   exportGerberBundle,
   fitBoardToFootprints,
   runDrc,
@@ -503,6 +504,8 @@ export function App() {
   );
   const [pinnedProbes, setPinnedProbes] = useState<Array<{ label: string; netName?: string; lastV?: number; trigger?: 'none' | 'high' | 'low' }>>([]);
   const [preAutoRouteTraces, setPreAutoRouteTraces] = useState<CircuitProject['pcb']['traces'] | null>(null);
+  const [pcbGridMm, setPcbGridMm] = useState<number>(0.5);
+  const [highlightedNetName, setHighlightedNetName] = useState<string | null>(null);
   const [openBottomPanes, setOpenBottomPanes] = useState<{ serial: boolean; probes: boolean; scope: boolean }>({
     serial: true,
     probes: true,
@@ -1809,13 +1812,38 @@ export function App() {
               inputVoltages[pin.id] = simRef.current.netVoltages[netName];
             }
           }
+          const mcuLines: string[] = [];
           const { driven, pinStates } = stepSketchRuntime(
             rt,
             comp,
             40,
-            (l) => newSerialLines.push(l),
+            (l) => {
+              newSerialLines.push(l);
+              mcuLines.push(l);
+            },
             inputVoltages
           );
+          if (mcuLines.length > 0) {
+            // Multi-Board Inter-MCU UART Bridge: TX* net -> connected board RX*
+            for (const net of currentNets) {
+              const hasTx = net.pins.some((p) => p.componentId === comp.id && /tx/i.test(p.pinId));
+              if (!hasTx) continue;
+              for (const peer of net.pins) {
+                if (peer.componentId !== comp.id && /rx/i.test(peer.pinId)) {
+                  const peerRt = sketchRuntimesRef.current.get(peer.componentId) as (SketchRuntime & { serialInputQueue?: string[] }) | undefined;
+                  if (peerRt) {
+                    peerRt.serialInputQueue = [...(peerRt.serialInputQueue ?? []), ...mcuLines];
+                  }
+                  const peerComp = proj.components.find((c) => c.id === peer.componentId);
+                  if (peerComp) {
+                    for (const ml of mcuLines) {
+                      newSerialLines.push(`[bridge ${comp.refDes}->${peerComp.refDes}] ${ml}`);
+                    }
+                  }
+                }
+              }
+            }
+          }
           drivenPins.push(...driven);
           mcuPins[comp.id] = pinStates;
         } else if (comp.kind === 'arduino_uno' || comp.kind === 'arduino_nano') {
@@ -3081,7 +3109,7 @@ export function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-                WireCAD v2.0.5
+                WireCAD v2.0.6
               </div>
               <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                 Schematic Capture, Multi-MCU Simulation &amp; Dual-Layer PCB Studio
@@ -4354,6 +4382,35 @@ export function App() {
             >
               <Layers size={13} /> Sync Layout
             </button>
+            <ThemedSelect
+              style={{ height: 26, minWidth: 88 }}
+              value={String(pcbGridMm)}
+              onChange={(val) => setPcbGridMm(Number(val))}
+              title="PCB Snap Grid Pitch"
+              options={[
+                { value: '2.54', label: '2.54 mm' },
+                { value: '1.27', label: '1.27 mm' },
+                { value: '0.635', label: '0.635 mm' },
+                { value: '0.5', label: '0.50 mm' },
+                { value: '0.1', label: '0.10 mm' },
+              ]}
+            />
+            <button
+              className={`cad-tbtn ${project.pcb.copperPourNet === 'GND' ? 'active' : ''}`}
+              onClick={() =>
+                updateProject((p) => ({
+                  ...p,
+                  pcb: {
+                    ...p.pcb,
+                    copperPourNet: p.pcb.copperPourNet === 'GND' ? '' : 'GND',
+                    copperPourLayer: activeLayer,
+                  },
+                }))
+              }
+              title="Toggle GND Copper Pour & Thermal Reliefs"
+            >
+              <Grid size={13} /> GND Pour
+            </button>
             <button
               className={`cad-tbtn ${pcb3D ? 'active' : ''}`}
               onClick={() => setPcb3D((v) => !v)}
@@ -5503,6 +5560,7 @@ export function App() {
                   authorName={pdfAuthor}
                   projectName={pdfTitle.trim() || project.name}
                   sheetName={activeSheet.name}
+                  highlightedNetName={highlightedNetName}
                 />
               </div>
               {(() => {
@@ -5594,6 +5652,11 @@ export function App() {
                     captureRef={pcbCaptureRef}
                     onViewportChange={setPcbViewport}
                     focusTarget={pcbFocusTarget}
+                    snapGridMm={pcbGridMm}
+                    highlightedNetName={highlightedNetName}
+                    copperPourNet={project.pcb.copperPourNet}
+                    copperPourLayer={project.pcb.copperPourLayer}
+                    onSelectNet={setHighlightedNetName}
                   />
                 )}
               </div>
@@ -7326,13 +7389,19 @@ export function App() {
                                 })
                                 .slice(0, 4);
                               return (
-                                <div
+                                <button
+                                  type="button"
                                   key={net.name}
+                                  onClick={() => setHighlightedNetName((prev) => (prev === net.name ? null : net.name))}
+                                  title="Click to Cross-Probe Net across Schematic & PCB"
                                   style={{
+                                    width: '100%',
+                                    textAlign: 'left',
+                                    cursor: 'pointer',
                                     padding: '4px 7px',
                                     borderRadius: 'var(--ui-radius, 2px)',
-                                    background: 'var(--bg-dock)',
-                                    border: '1px solid var(--border-subtle)',
+                                    background: highlightedNetName === net.name ? 'var(--bg-active)' : 'var(--bg-dock)',
+                                    border: highlightedNetName === net.name ? '1px solid var(--accent)' : '1px solid var(--border-subtle)',
                                     fontSize: 'calc(10.5px * var(--ui-font-scale, 1))',
                                   }}
                                 >
@@ -7345,7 +7414,7 @@ export function App() {
                                   <div style={{ fontFamily: 'var(--mono)', fontSize: 'calc(9.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                     {pinRefs.join(' · ')}{net.pins.length > 4 ? ` +${net.pins.length - 4}` : ''}
                                   </div>
-                                </div>
+                                </button>
                               );
                             })}
                           </div>
@@ -8418,6 +8487,14 @@ export function App() {
               <span>
                 Board: {project.pcb.board.widthMm}×{project.pcb.board.heightMm}mm
               </span>
+              {(() => {
+                const m = computeTraceMetrics(project.pcb.traces);
+                return (
+                  <span>
+                    Copper: {m.totalLengthMm.toFixed(1)}mm ({m.totalResistanceMilliohm.toFixed(1)}mΩ)
+                  </span>
+                );
+              })()}
             </>
           ) : (
             <span>firmware/sketch.ino</span>
@@ -8781,9 +8858,52 @@ export function App() {
                 ))}
               </div>
 
+              <div style={{ background: '#0b0f14', border: '1px solid var(--border)', borderRadius: 2, padding: 8 }}>
+                <svg
+                  viewBox={`-4 -4 ${project.pcb.board.widthMm + 8} ${project.pcb.board.heightMm + 8}`}
+                  style={{ width: '100%', height: 160, display: 'block' }}
+                >
+                  <rect
+                    x={0}
+                    y={0}
+                    width={project.pcb.board.widthMm}
+                    height={project.pcb.board.heightMm}
+                    fill="#092418"
+                    stroke="#fbbf24"
+                    strokeWidth={0.5}
+                    rx={1.5}
+                  />
+                  {project.pcb.traces
+                    .filter((t) => (activeGerberFile === 'B.Cu.gbr' ? t.layer === 'B.Cu' : activeGerberFile === 'F.Cu.gbr' ? t.layer === 'F.Cu' : true))
+                    .map((tr) => (
+                      <polyline
+                        key={tr.id}
+                        fill="none"
+                        stroke={tr.layer === 'F.Cu' ? '#22c55e' : '#38bdf8'}
+                        strokeWidth={tr.widthMm}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        points={tr.points.map((pt) => `${pt.x},${pt.y}`).join(' ')}
+                      />
+                    ))}
+                  {project.pcb.footprints.map((fp) => (
+                    <rect
+                      key={fp.componentId}
+                      x={fp.xMm - 2}
+                      y={fp.yMm - 2}
+                      width={4}
+                      height={4}
+                      fill="none"
+                      stroke="#eab308"
+                      strokeWidth={0.35}
+                    />
+                  ))}
+                </svg>
+              </div>
+
               <pre
                 className="cad-mono-log"
-                style={{ maxHeight: 320, margin: 0, border: '1px solid var(--border)' }}
+                style={{ maxHeight: 210, margin: 0, border: '1px solid var(--border)' }}
               >
                 {gerberBundle[activeGerberFile]}
               </pre>

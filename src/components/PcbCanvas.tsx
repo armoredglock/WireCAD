@@ -39,6 +39,11 @@ interface PcbCanvasProps {
   captureRef?: React.MutableRefObject<(() => string) | null>;
   onViewportChange?: (vp: { panX: number; panY: number; zoom: number; canvasW: number; canvasH: number }) => void;
   focusTarget?: { xMm: number; yMm: number; seq: number } | null;
+  snapGridMm?: number;
+  highlightedNetName?: string | null;
+  copperPourNet?: string;
+  copperPourLayer?: PcbLayer;
+  onSelectNet?: (netName: string | null) => void;
 }
 
 export const PcbCanvas: React.FC<PcbCanvasProps> = ({
@@ -62,6 +67,11 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
   captureRef,
   onViewportChange,
   focusTarget,
+  snapGridMm = 0.5,
+  highlightedNetName = null,
+  copperPourNet = '',
+  copperPourLayer = 'B.Cu',
+  onSelectNet: _onSelectNet,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -121,10 +131,10 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
     const sy = clientY - rect.top;
     const wx = (sx - pan.x) / (zoom * MM_TO_PX);
     const wy = (sy - pan.y) / (zoom * MM_TO_PX);
-    // Snap to 0.5mm grid
+    const g = Math.max(0.05, snapGridMm);
     return {
-      x: Math.round(wx * 2) / 2,
-      y: Math.round(wy * 2) / 2,
+      x: Math.round(wx / g) * g,
+      y: Math.round(wy / g) * g,
     };
   };
 
@@ -247,18 +257,68 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
     ctx.roundRect(0, 0, board.widthMm, board.heightMm, 1.5);
     ctx.stroke();
 
+    // Copper Pour (Ground / Power Plane) with Clearance & Thermal Reliefs
+    if (copperPourNet) {
+      const margin = 1.2;
+      const pourColor =
+        copperPourLayer === 'F.Cu' ? 'rgba(22, 163, 74, 0.22)' : 'rgba(14, 165, 233, 0.2)';
+      const pourBorder =
+        copperPourLayer === 'F.Cu' ? 'rgba(74, 222, 128, 0.45)' : 'rgba(56, 189, 248, 0.45)';
+      ctx.fillStyle = pourColor;
+      ctx.strokeStyle = pourBorder;
+      ctx.lineWidth = 0.22;
+      ctx.beginPath();
+      ctx.roundRect(margin, margin, Math.max(4, board.widthMm - margin * 2), Math.max(4, board.heightMm - margin * 2), 1.0);
+      ctx.fill();
+      ctx.stroke();
+
+      for (const fp of footprints) {
+        for (const pad of getFootprintPadsWorld(fp)) {
+          const padNet = nets.find((n) =>
+            n.pins.some((p) => p.componentId === fp.componentId && p.pinId === pad.pinId)
+          )?.name;
+          const rClear = Math.max(pad.widthMm, pad.heightMm) * 0.65 + 0.35;
+          ctx.fillStyle = '#0c3b28';
+          ctx.beginPath();
+          ctx.arc(pad.xMm, pad.yMm, rClear, 0, Math.PI * 2);
+          ctx.fill();
+          if (padNet && padNet.toUpperCase() === copperPourNet.toUpperCase()) {
+            ctx.strokeStyle = pourBorder;
+            ctx.lineWidth = 0.35;
+            ctx.beginPath();
+            ctx.moveTo(pad.xMm - rClear - 0.25, pad.yMm);
+            ctx.lineTo(pad.xMm + rClear + 0.25, pad.yMm);
+            ctx.moveTo(pad.xMm, pad.yMm - rClear - 0.25);
+            ctx.lineTo(pad.xMm, pad.yMm + rClear + 0.25);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
     const nowMs = Date.now();
 
     // Traces (B.Cu cobalt-teal under soldermask, F.Cu bright copper) + Live Simulation Flow Animation
     for (const layer of ['B.Cu', 'F.Cu'] as PcbLayer[]) {
       for (const tr of traces.filter((t) => t.layer === layer)) {
         if (tr.points.length < 2) continue;
-        const isSel = tr.id === selectedId;
+        const isSel = tr.id === selectedId || (highlightedNetName !== null && tr.netName === highlightedNetName);
         const netV = sim?.running ? sim.netVoltages[tr.netName] : undefined;
         const energized = Boolean(sim?.running && netV !== undefined && Math.abs(netV) > 0.35);
 
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
+
+        if (highlightedNetName !== null && tr.netName === highlightedNetName) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+          ctx.lineWidth = tr.widthMm + 0.9;
+          ctx.beginPath();
+          tr.points.forEach((pt, idx) => {
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.stroke();
+        }
 
         // Energized copper glow halo during simulation
         if (energized) {

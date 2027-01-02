@@ -298,6 +298,8 @@ export interface DesignSheet {
     footprints: PcbFootprint[];
     traces: PcbTrace[];
     vias: PcbVia[];
+    copperPourNet?: string;
+    copperPourLayer?: PcbLayer;
   };
   code?: string;
   firmwareFiles?: FirmwareFile[];
@@ -316,5 +318,7 @@ export interface CircuitProject {
     footprints: PcbFootprint[];
     traces: PcbTrace[];
     vias: PcbVia[];
+    copperPourNet?: string;
+    copperPourLayer?: PcbLayer;
   };
 }

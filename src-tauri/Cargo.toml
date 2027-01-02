@@ -1,6 +1,6 @@
 [package]
 name = "wirecad"
-version = "2.0.5"
+version = "2.0.6"
 description = "Cross-platform PCB design, schematic capture, and multi-MCU circuit simulator"
 authors = ["Sagnik Datta"]
 edition = "2021"
