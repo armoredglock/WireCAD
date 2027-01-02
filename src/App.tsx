@@ -563,7 +563,7 @@ export function App() {
     summary: string;
   } | null>(null);
   const [exportModalOpen, setExportModalOpen] = useState(false);
-  const [pdfTitle, setPdfTitle] = useState('');
+  const [pdfTitle, setPdfTitle] = useState(() => localStorage.getItem('wirecad_ieee_title') || '');
   const [pdfAuthor, setPdfAuthor] = useState(() => localStorage.getItem('wirecad_author_name') || '');
   const [pdfIncludeSch, setPdfIncludeSch] = useState(true);
   const [pdfIncludeIeeeSch, setPdfIncludeIeeeSch] = useState(false);
@@ -4254,14 +4254,44 @@ export function App() {
         )}
 
         {viewMode === 'schematic' && (
-          <button
-            className={`cad-tbtn ${schematicStyle === 'ieee' ? 'active' : ''}`}
-            style={{ padding: '0 7px' }}
-            onClick={() => setSchematicStyle((s) => (s === 'realistic' ? 'ieee' : 'realistic'))}
-            title="Toggle Tinkercad-style IEEE Engineering Schematic Sheet"
-          >
-            <FileCode2 size={13} /> {schematicStyle === 'ieee' ? 'IEEE' : 'Sheet'}
-          </button>
+          <>
+            <button
+              className={`cad-tbtn ${schematicStyle === 'ieee' ? 'active' : ''}`}
+              style={{ padding: '0 7px' }}
+              onClick={() => setSchematicStyle((s) => (s === 'realistic' ? 'ieee' : 'realistic'))}
+              title="Toggle IEEE Engineering Schematic Sheet"
+            >
+              <FileCode2 size={13} /> {schematicStyle === 'ieee' ? 'IEEE' : 'Sheet'}
+            </button>
+            {schematicStyle === 'ieee' && (
+              <>
+                <input
+                  type="text"
+                  className="cad-input"
+                  style={{ width: 112, height: 24, fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
+                  value={pdfTitle}
+                  onChange={(e) => {
+                    setPdfTitle(e.target.value);
+                    localStorage.setItem('wirecad_ieee_title', e.target.value);
+                  }}
+                  placeholder={project.name}
+                  title="IEEE Sheet Title"
+                />
+                <input
+                  type="text"
+                  className="cad-input"
+                  style={{ width: 112, height: 24, fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
+                  value={pdfAuthor}
+                  onChange={(e) => {
+                    setPdfAuthor(e.target.value);
+                    localStorage.setItem('wirecad_author_name', e.target.value);
+                  }}
+                  placeholder="Author Name"
+                  title="IEEE Sheet Author"
+                />
+              </>
+            )}
+          </>
         )}
 
         {viewMode === 'pcb' && (
@@ -5471,7 +5501,7 @@ export function App() {
                   onViewportChange={setSchViewport}
                   schematicStyle={schematicStyle}
                   authorName={pdfAuthor}
-                  projectName={project.name}
+                  projectName={pdfTitle.trim() || project.name}
                   sheetName={activeSheet.name}
                 />
               </div>
@@ -7042,8 +7072,37 @@ export function App() {
                 </div>
               </div>
             ) : (
-              <div style={{ color: 'var(--text-dim)', padding: '6px 2px 12px' }}>
-                Select a component to inspect properties.
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '6px 2px 12px' }}>
+                <div style={{ color: 'var(--text-dim)' }}>
+                  Select a component to inspect properties.
+                </div>
+                <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div className="cad-group-label" style={{ padding: 0 }}>IEEE Sheet Title Block</div>
+                  <label style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    Sheet Title
+                    <input
+                      className="cad-input"
+                      value={pdfTitle}
+                      onChange={(e) => {
+                        setPdfTitle(e.target.value);
+                        localStorage.setItem('wirecad_ieee_title', e.target.value);
+                      }}
+                      placeholder={project.name}
+                    />
+                  </label>
+                  <label style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    Author Name
+                    <input
+                      className="cad-input"
+                      value={pdfAuthor}
+                      onChange={(e) => {
+                        setPdfAuthor(e.target.value);
+                        localStorage.setItem('wirecad_author_name', e.target.value);
+                      }}
+                      placeholder="Enter Author Name"
+                    />
+                  </label>
+                </div>
               </div>
             )}
 
