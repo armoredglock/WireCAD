@@ -21,8 +21,8 @@
   --green: #16a34a;
   --red: #dc2626;
   --amber: #d97706;
-  --mono: 'JetBrains Mono', 'Cascadia Code', 'Cascadia Mono', Consolas, monospace;
-  --sans: 'Segoe UI Variable Text', 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --mono: 'Cascadia Mono', 'JetBrains Mono', 'Consolas', 'SFMono-Regular', monospace;
+  --sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
 [data-theme='dark'] {
@@ -63,6 +63,15 @@
 [data-theme='dark'] .tok-const { color: #4fc1ff; }
 [data-theme='dark'] .adobe-tool-icon { color: var(--text-dim); }
 [data-theme='dark'] .adobe-tool-icon:hover { background: var(--bg-hover); color: var(--text-bright); }
+
+html,
+body,
+#root {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-variant-numeric: tabular-nums;
+}
 [data-theme='dark'] .cad-tbtn { color: var(--text); }
 
 [data-theme='dark'] .cad-tbtn.active {
