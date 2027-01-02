@@ -6,6 +6,7 @@ import {
   BarChart3,
   Calculator,
   Camera,
+  Check,
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
@@ -500,6 +501,7 @@ export function App() {
     []
   );
   const [pinnedProbes, setPinnedProbes] = useState<Array<{ label: string; netName?: string; lastV?: number; trigger?: 'none' | 'high' | 'low' }>>([]);
+  const [preAutoRouteTraces, setPreAutoRouteTraces] = useState<CircuitProject['pcb']['traces'] | null>(null);
   const [openBottomPanes, setOpenBottomPanes] = useState<{ serial: boolean; probes: boolean; scope: boolean }>({
     serial: true,
     probes: true,
@@ -2578,6 +2580,7 @@ export function App() {
 
   const handleAutoRoutePcb = () => {
     if (!project || ratsnest.length === 0) return;
+    setPreAutoRouteTraces(project.pcb.traces);
     updateProject((p) => ({
       ...p,
       pcb: {
@@ -2585,8 +2588,23 @@ export function App() {
         traces: autoRouteRatsnest(ratsnest, p.pcb.traces, traceWidthMm),
       },
     }));
-    setStatusNotice(`Auto-routed ${ratsnest.length} connection(s)`);
-    window.setTimeout(() => setStatusNotice(null), 2500);
+    setStatusNotice(`Auto-routed ${ratsnest.length} connection(s) — click Undo Auto-Route or Ctrl+Z to revert`);
+    window.setTimeout(() => setStatusNotice(null), 3200);
+  };
+
+  const handleUndoAutoRoutePcb = () => {
+    if (!project || !preAutoRouteTraces) return;
+    const prevTraces = preAutoRouteTraces;
+    setPreAutoRouteTraces(null);
+    updateProject((p) => ({
+      ...p,
+      pcb: {
+        ...p.pcb,
+        traces: prevTraces,
+      },
+    }));
+    setStatusNotice('Reverted Auto-Route traces');
+    window.setTimeout(() => setStatusNotice(null), 2200);
   };
 
   const downloadFile = (filename: string, content: string) => {
@@ -4271,10 +4289,19 @@ export function App() {
               className="cad-tbtn"
               disabled={ratsnest.length === 0}
               onClick={handleAutoRoutePcb}
-              title="Auto-Route all unrouted ratsnest connections"
+              title="Auto-Route all unrouted ratsnest connections (undoable)"
             >
               <Wand2 size={13} /> Auto-Route ({ratsnest.length})
             </button>
+            {preAutoRouteTraces && (
+              <button
+                className="cad-tbtn"
+                onClick={handleUndoAutoRoutePcb}
+                title="Revert the last Auto-Route pass"
+              >
+                <RotateCcw size={13} /> Undo Route
+              </button>
+            )}
             <button
               className="cad-tbtn"
               onClick={() => {
@@ -4531,7 +4558,10 @@ export function App() {
                             setSimDropdownOpen(false);
                           }}
                         >
-                          <span>{active ? '✓ ' : ''}{m.label}</span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            {active && <Check size={12} />}
+                            {m.label}
+                          </span>
                           <span className="cad-shortcut">{m.hint}</span>
                         </button>
                       );
@@ -8879,6 +8909,46 @@ export function App() {
                   Generates F.Cu, B.Cu, Mask, Silkscreen, Edge.Cuts, and Excellon drill files for PCB manufacturing.
                 </span>
               </button>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <button
+                  className="cad-btn-secondary"
+                  style={{ height: 32, fontSize: 'calc(11.5px * var(--ui-font-scale, 1))' }}
+                  onClick={() => {
+                    const header = 'Designator,Component,Value,Footprint,Category';
+                    const rows = project.components.map((c) => {
+                      const def = COMPONENT_LIBRARY[c.kind];
+                      const val = String(c.props?.value ?? c.props?.resistance ?? c.props?.color ?? '');
+                      return `"${c.refDes}","${def?.name ?? c.kind}","${val}","${def?.footprint?.name ?? ''}","${def?.category ?? ''}"`;
+                    });
+                    downloadFile(`${project.name.replace(/\s+/g, '_')}_BOM.csv`, [header, ...rows].join('\n'));
+                    setExportModalOpen(false);
+                    setStatusNotice('Exported Bill of Materials (BOM CSV)');
+                    window.setTimeout(() => setStatusNotice(null), 2200);
+                  }}
+                >
+                  Export BOM (CSV)
+                </button>
+                <button
+                  className="cad-btn-secondary"
+                  style={{ height: 32, fontSize: 'calc(11.5px * var(--ui-font-scale, 1))' }}
+                  onClick={() => {
+                    const header = 'Designator,Val,Package,Mid X(mm),Mid Y(mm),Rotation,Layer';
+                    const rows = project.pcb.footprints.map((fp) => {
+                      const comp = project.components.find((c) => c.id === fp.componentId);
+                      const def = COMPONENT_LIBRARY[fp.kind];
+                      const val = String(comp?.props?.value ?? comp?.props?.resistance ?? comp?.props?.color ?? '');
+                      return `"${fp.refDes}","${val}","${def?.footprint?.name ?? fp.kind}",${fp.xMm.toFixed(2)},${fp.yMm.toFixed(2)},${fp.rotation || 0},Top`;
+                    });
+                    downloadFile(`${project.name.replace(/\s+/g, '_')}_CPL.csv`, [header, ...rows].join('\n'));
+                    setExportModalOpen(false);
+                    setStatusNotice('Exported Pick & Place (CPL CSV)');
+                    window.setTimeout(() => setStatusNotice(null), 2200);
+                  }}
+                >
+                  Export Pick &amp; Place (CPL)
+                </button>
+              </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <button

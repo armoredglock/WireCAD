@@ -125,9 +125,33 @@ export function drawMcuBoardDiagram(
       ctx.fill();
     }
 
-    // 16MHz Crystal & ICSP 2x3 header + TX/RX/ON LEDs
+    // 16MHz Crystal, ATmega16U2 USB-UART, Electrolytic Caps, AMS1117 Regulator & ICSP 2x3 header
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(px + 74, py + 76, 26, 11);
+    // ATmega16U2 QFN
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(px + 48, py + 44, 16, 16);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(px + 48, py + 44, 16, 16);
+    // Electrolytic filter capacitors
+    for (const cyCap of [py + ph - 62, py + ph - 42]) {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(px + 54, cyCap, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(px + 54, cyCap, 8, -Math.PI * 0.4, Math.PI * 0.4);
+      ctx.fill();
+    }
+    // AMS1117 SOT-223 Regulator
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(px + 30, py + ph - 68, 12, 5);
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(px + 28, py + ph - 63, 16, 10);
+
+    // ICSP 2x3 header
     ctx.fillStyle = '#18181b';
     ctx.fillRect(px + pw - 34, cy - 12, 18, 26);
     for (let r = 0; r < 3; r++) {
@@ -138,13 +162,27 @@ export function drawMcuBoardDiagram(
         ctx.fill();
       }
     }
+    // ON, TX, RX & L (D13) SMD LEDs
     ctx.fillStyle = '#22c55e';
     ctx.fillRect(px + pw - 52, py + 46, 6, 4);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(px + 72, py + 46, 6, 4);
+    ctx.fillRect(px + 82, py + 46, 6, 4);
 
     // Onboard L (D13) LED
     const d13On = Boolean(pinStates?.D13);
     ctx.fillStyle = d13On ? '#facc15' : '#713f12';
     ctx.fillRect(px + 96, py + 46, 9, 5);
+
+    // Silkscreen micro-labels
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = '7px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('TX', px + 75, py + 43);
+    ctx.fillText('RX', px + 85, py + 43);
+    ctx.fillText('L', px + 100, py + 43);
+    ctx.fillText('ON', px + pw - 49, py + 43);
+    ctx.fillText('RESET', px + 51, py + 24);
 
     // Silkscreen labels
     ctx.fillStyle = '#ffffff';
@@ -362,17 +400,29 @@ export function drawMcuBoardDiagram(
     ctx.fillRect(px + 8, py + 86, 12, ph - 96);
     ctx.fillRect(px + pw - 20, py + 86, 12, ph - 96);
 
-    // PCB WiFi Antenna Meander at top
+    // 4 Corner Mounting Holes
+    drawMountingHole(ctx, px + 15, py + 15);
+    drawMountingHole(ctx, px + pw - 15, py + 15);
+    drawMountingHole(ctx, px + 15, py + ph - 15);
+    drawMountingHole(ctx, px + pw - 15, py + ph - 15);
+
+    // Meandered PCB Wi-Fi Antenna at top keepout
     ctx.strokeStyle = '#d4a843';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(cx - 24, py + 24);
-    ctx.lineTo(cx - 24, py + 13);
-    ctx.lineTo(cx + 24, py + 13);
-    ctx.lineTo(cx + 24, py + 24);
+    ctx.lineTo(cx - 24, py + 12);
+    ctx.lineTo(cx - 12, py + 12);
+    ctx.lineTo(cx - 12, py + 20);
+    ctx.lineTo(cx, py + 20);
+    ctx.lineTo(cx, py + 12);
+    ctx.lineTo(cx + 12, py + 12);
+    ctx.lineTo(cx + 12, py + 20);
+    ctx.lineTo(cx + 24, py + 20);
+    ctx.lineTo(cx + 24, py + 12);
     ctx.stroke();
 
-    // Silver RF Shield
+    // Silver RF Shield with laser-etched border
     ctx.fillStyle = '#cbd5e1';
     ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 1.2;
@@ -383,6 +433,16 @@ export function drawMcuBoardDiagram(
     ctx.textAlign = 'center';
     ctx.fillText(is8266 ? 'ESP-12E' : isS3 ? 'ESP32-S3' : 'ESP-WROOM-32', cx, py + 62);
 
+    // AMS1117-3.3 Voltage Regulator & CP2102 USB-UART QFN
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(cx - 26, py + 124, 14, 5);
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(cx - 28, py + 129, 18, 11);
+    ctx.fillRect(cx + 8, py + ph - 62, 16, 16);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(cx + 8, py + ph - 62, 16, 16);
+
     // Micro-USB or Dual USB-C for S3
     ctx.fillStyle = '#cbd5e1';
     if (isS3) {
@@ -390,14 +450,27 @@ export function drawMcuBoardDiagram(
       ctx.fillRect(cx + 6, py + ph - 20, 22, 18);
     } else {
       ctx.fillRect(cx - 14, py + ph - 20, 28, 18);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(cx - 10, py + ph - 12, 20, 6);
     }
 
-    // EN & BOOT buttons
+    // EN & BOOT tactile switches with silkscreen labels
     ctx.fillStyle = '#e5e7eb';
     ctx.fillRect(cx - 34, py + ph - 36, 12, 12);
     ctx.fillRect(cx + 22, py + ph - 36, 12, 12);
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.arc(cx - 28, py + ph - 30, 3.2, 0, Math.PI * 2);
+    ctx.arc(cx + 28, py + ph - 30, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(226,232,240,0.75)';
+    ctx.font = '7px Consolas, monospace';
+    ctx.fillText('EN', cx - 28, py + ph - 39);
+    ctx.fillText('BOOT', cx + 28, py + ph - 39);
 
-    // Onboard Blue LED
+    // Power LED (Red) + Onboard IO2 Blue LED
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(cx - 22, py + ph - 52, 7, 5);
     const ledOn = is8266 ? Boolean(pinStates?.D4) : Boolean(pinStates?.IO2);
     ctx.fillStyle = ledOn ? '#3b82f6' : '#1e3a8a';
     ctx.fillRect(cx + 14, py + ph - 52, 7, 5);

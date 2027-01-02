@@ -556,7 +556,7 @@ export function drawRealisticComponent(
     ctx.fillStyle = labelCol;
     ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(active ? `${comp.refDes} ♪` : comp.refDes, cx, cy + 28);
+    ctx.fillText(active ? `${comp.refDes} [BUZZ]` : comp.refDes, cx, cy + 28);
     return true;
   }
 
